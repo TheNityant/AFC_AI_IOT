@@ -14,7 +14,7 @@ export async function readStream(response:Response,onSample:(s:Sample)=>void){
   const reader=response.body.pipeThrough(new TextDecoderStream()).getReader();
   let pending='';
   try{while(true){const {value,done}=await reader.read();if(done)break;
-    pending+=value;
+    pending=(pending+value).replace(/\r\n/g,'\n');
     let i:number;
     while((i=pending.indexOf('\n\n'))>=0){
       const event=pending.slice(0,i);pending=pending.slice(i+2);
@@ -23,5 +23,5 @@ export async function readStream(response:Response,onSample:(s:Sample)=>void){
       if(data)onSample(JSON.parse(data) as Sample);
     }
     if(pending.length>1024*1024)throw Error('Oversized event');
-  }}finally{reader.releaseLock();}
+  }}finally{try{await reader.cancel()}finally{reader.releaseLock()}}
 }
