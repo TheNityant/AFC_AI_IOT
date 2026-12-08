@@ -1,0 +1,9 @@
+spring:
+  profiles:
+    default: demo
+server:
+  address: 127.0.0.1
+  port: 8080
+afc:
+  origin: ${AFC_FRONTEND_ORIGIN:http://localhost:3000}
+  device: ${AFC_DEVICE_ID:00000000-0000-0000-0000-000000000001}
