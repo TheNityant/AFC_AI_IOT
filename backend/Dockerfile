@@ -9,5 +9,6 @@ WORKDIR /app
 RUN groupadd -r afc && useradd -r -g afc afc
 COPY --from=build /app/target/intelligence-0.1.0-SNAPSHOT.jar /app/app.jar
 USER afc
+ENV SPRING_PROFILES_ACTIVE=live AFC_BIND_ADDRESS=0.0.0.0 PORT=10000
 EXPOSE 10000
 ENTRYPOINT ["java","-XX:MaxRAMPercentage=65.0","-jar","/app/app.jar"]

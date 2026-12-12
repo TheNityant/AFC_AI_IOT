@@ -18,6 +18,7 @@ class LiveSource {
     private final HikariDataSource pool;
     private final TelemetryHub hub;
     private final UUID device;
+    private volatile long lastSuccessfulRefresh;
     private final ObjectMapper mapper=new ObjectMapper();
     private final Logger log=LoggerFactory.getLogger(getClass());
     LiveSource(TelemetryHub hub,@Value("${afc.device}") UUID device,@Value("${afc.jdbc-url}") String url,
@@ -38,8 +39,10 @@ class LiveSource {
                       rs.getLong("sequence"),rs.getTimestamp("sampled_at").toInstant(),rs.getTimestamp("ingested_at").toInstant(),rs.getString("source"),payload));
                 }
             }
+            lastSuccessfulRefresh=System.nanoTime();
         }catch(Exception ex){log.warn("Telemetry reconciliation failed: {}",ex.getClass().getSimpleName());}
     }
+    boolean ready(){long last=lastSuccessfulRefresh;return last!=0 && System.nanoTime()-last<java.util.concurrent.TimeUnit.SECONDS.toNanos(10);}
     boolean member(String user){
         try(Connection c=pool.getConnection();PreparedStatement p=c.prepareStatement("select 1 from public.device_members where device_id=? and user_id=?")){
             p.setObject(1,device);p.setObject(2,UUID.fromString(user));p.setQueryTimeout(3);

@@ -8,6 +8,7 @@ import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.oauth2.core.*;
 import org.springframework.web.cors.*;
 import java.util.List;
+import jakarta.servlet.DispatcherType;
 
 @Configuration
 class SecurityConfiguration {
@@ -18,7 +19,7 @@ class SecurityConfiguration {
     }
     @Bean @Profile("demo & !live")
     SecurityFilterChain demo(HttpSecurity h)throws Exception{
-        return h.cors(c->{}).authorizeHttpRequests(a->a.requestMatchers("/api/v1/**").permitAll().anyRequest().denyAll()).build();
+        return h.cors(c->{}).authorizeHttpRequests(a->a.dispatcherTypeMatchers(DispatcherType.ASYNC,DispatcherType.ERROR).permitAll().requestMatchers("/healthz").permitAll().requestMatchers("/api/v1/**").permitAll().anyRequest().denyAll()).build();
     }
     @Bean @Profile("live")
     JwtDecoder decoder(@Value("${afc.issuer}") String issuer,@Value("${afc.audience}") String audience){
@@ -28,8 +29,9 @@ class SecurityConfiguration {
     }
     @Bean @Profile("live")
     SecurityFilterChain live(HttpSecurity h, LiveSource source)throws Exception{
-        return h.cors(c->{}).authorizeHttpRequests(a->a.requestMatchers("/api/v1/**").access((auth,context)->{
-            var principal=auth.get().getPrincipal();
+        return h.cors(c->{}).authorizeHttpRequests(a->a.dispatcherTypeMatchers(DispatcherType.ASYNC,DispatcherType.ERROR).permitAll().requestMatchers("/healthz").permitAll().requestMatchers("/api/v1/**").access((auth,context)->{
+            var authentication=auth.get();
+            var principal=authentication==null?null:authentication.getPrincipal();
             return new org.springframework.security.authorization.AuthorizationDecision(principal instanceof Jwt jwt && source.member(jwt.getSubject()));
         }).anyRequest().denyAll()).oauth2ResourceServer(o->o.jwt(j->{})).build();
     }
