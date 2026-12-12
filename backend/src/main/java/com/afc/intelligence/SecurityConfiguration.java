@@ -5,6 +5,7 @@ import org.springframework.context.annotation.*;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.oauth2.jwt.*;
+import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.core.*;
 import org.springframework.web.cors.*;
 import java.util.List;
@@ -23,8 +24,9 @@ class SecurityConfiguration {
     }
     @Bean @Profile("live")
     JwtDecoder decoder(@Value("${afc.issuer}") String issuer,@Value("${afc.audience}") String audience){
-        NimbusJwtDecoder d=JwtDecoders.fromIssuerLocation(issuer);
-        OAuth2TokenValidator<Jwt> aud=j->j.getAudience().contains(audience)?OAuth2TokenValidatorResult.success():OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token","Incorrect audience",null));
+        NimbusJwtDecoder d=NimbusJwtDecoder.withJwkSetUri(issuer+"/.well-known/jwks.json")
+            .jwsAlgorithm(SignatureAlgorithm.RS256).jwsAlgorithm(SignatureAlgorithm.ES256).build();
+        OAuth2TokenValidator<Jwt> aud=j->j.getAudience()!=null && j.getAudience().contains(audience)?OAuth2TokenValidatorResult.success():OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token","Incorrect audience",null));
         d.setJwtValidator(new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefaultWithIssuer(issuer),aud));return d;
     }
     @Bean @Profile("live")

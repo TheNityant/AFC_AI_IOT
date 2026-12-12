@@ -17,6 +17,7 @@ else: raise AssertionError('live readiness did not become healthy')
 for name in ['nonmember','writer','wrongAudience','expired','wrongIssuer']:
  assert call('/api/v1/telemetry/history',tokens[name])[0] in (401,403),name
 assert call('/api/v1/telemetry/history')[0]==401
+assert call('/api/v1/telemetry/history',tokens['memberEC'])[0]==200
 code,body,_=call('/api/v1/telemetry/latest',tokens['member'])
 assert code==200 and json.loads(body)['payload']['hotC']==58.42,(code,body)
 code,body,_=call('/api/v1/telemetry/history',tokens['member'])
