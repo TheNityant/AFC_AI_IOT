@@ -7,13 +7,13 @@ import Overview from './overview';
 const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const auth=url&&key?createClient(url,key):null;
-const palettes=[[25,248,249,246],[40,218,237,225],[55,244,231,189],[70,249,202,156],[90,248,165,159]];
+const palettes=[[25,248,249,246],[40,249,242,219],[55,249,223,178],[70,249,194,153],[90,246,160,157]];
 function palette(t:unknown,stale:boolean,rate:number|null){
  if(stale||!numeric(t))return 'rgb(231,234,234)';
  let i=0;while(i<palettes.length-2&&t>palettes[i+1][0])i++;
  const a=palettes[i],b=palettes[i+1],p=Math.min(1,Math.max(0,(t-a[0])/(b[0]-a[0])));
  const base=a.slice(1).map((v,j)=>Math.round(v+(b[j+1]-v)*p));
- const cool=[196,224,211];const mix=numeric(rate)&&rate<-.1?Math.min(.65,Math.max(0,(75-t)/55)):0;
+ const cool=[196,224,211];const mix=numeric(rate)&&rate<-.1?Math.min(1,Math.max(0,(65-t)/32)):0;
  return 'rgb('+base.map((v,j)=>Math.round(v*(1-mix)+cool[j]*mix)).join(',')+')';
 }
 function Spark({values}:{values:(number|null|undefined)[]}){

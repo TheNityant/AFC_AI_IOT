@@ -2,9 +2,9 @@
 import type {CSSProperties} from 'react';
 import {Sample,Payload,fmt,numeric,diff} from '../lib/telemetry';
 
-function Trace({values,color='#487e75'}:{values:(number|null|undefined)[],color?:string}){
+function Trace({values,color='#487e75',domain}:{values:(number|null|undefined)[],color?:string,domain?:[number,number]}){
  const valid=values.filter(numeric);if(valid.length<2)return <div className="v2-nochart">Collecting readings</div>;
- const lo=Math.min(...valid),hi=Math.max(...valid),span=Math.max(hi-lo,.00001);
+ const lo=domain?.[0]??Math.min(...valid),hi=domain?.[1]??Math.max(...valid),span=Math.max(hi-lo,.00001);
  const d=values.map((v,i)=>numeric(v)?((i===0||!numeric(values[i-1]))?'M':'L')+(i*320/Math.max(1,values.length-1))+' '+(58-50*(v-lo)/span):'').join(' ');
  return <svg className="v2-trace" viewBox="0 0 320 66" preserveAspectRatio="none" aria-label="Recent measurements"><path d="M0 17H320 M0 40H320 M0 63H320" stroke="currentColor" strokeOpacity=".08" strokeDasharray="3 4"/><path d={d} stroke={color} strokeWidth="2.5" fill="none" vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round"/></svg>
 }
@@ -30,13 +30,15 @@ export default function Overview({p,recent,stale,rate,condition}:{p:Payload,rece
  const heating= !stale&&numeric(rate)&&rate>.1;
  const color=stale?'neutral':cooling?'cooling':heating?'heating':'steady';
  const delta=diff(p.p1Bar,p.p2Bar),cool=diff(p.hotC,p.coldC);
+ const temps=recent.flatMap(s=>[s.payload.hotC,s.payload.coldC]).filter(numeric);
+ const domain:[number,number]|undefined=temps.length?[Math.min(...temps)-1,Math.max(...temps)+1]:undefined;
  const state=stale?'State unavailable':p.fanOn===true?'Fan on · fixed speed':p.fanOn===false?'Fan off':'Fan state unavailable';
  return <div className={'v2-overview '+color}>
  <section className="v2-hero">
  <div className="v2-hero-copy"><span className="v2-eyebrow">THERMAL CONDITION / 01</span><h1>Oil at a glance.</h1><div className="v2-hero-value">{fmt(p.hotC,2)}<span>°C</span></div><div className="v2-hero-label">Hot oil temperature</div><div className="v2-trendlabel"><span>{cooling?'↘':heating?'↗':'—'}</span> {numeric(rate)?fmt(rate,2)+' °C/min':'Trend pending'} <b>{stale?'Not current':condition}</b></div><p>Illustrative thermal colors, not equipment limits.</p></div>
- <div className="v2-loopbox"><div className="v2-loophead"><span>HYDRAULIC LOOP</span><span>{state}</span></div><Loop p={p} stale={stale}/><div className="v2-loopfoot">System visualization · measured values when available</div></div>
+ <div className="v2-loopbox"><div className="v2-loophead"><span>HYDRAULIC LOOP</span><span>{state}</span></div><Loop p={p} stale={stale}/><div className="v2-loopfoot">Conceptual system view · values from telemetry</div></div>
  </section>
- <section className="v2-history"><div className="v2-sectionhead"><div><span className="v2-eyebrow">RECENT SAMPLES</span><h2>Thermal evolution</h2></div><span className="v2-inline">Hot <i/> Cold <i/></span></div><div className="v2-historyplot"><Trace values={recent.map(s=>s.payload.hotC)} color="#bb6747"/><Trace values={recent.map(s=>s.payload.coldC)} color="#468982"/></div><div className="v2-axis"><span>Earlier</span><span>Latest · {recent.length} samples</span></div></section>
+ <section className="v2-history"><div className="v2-sectionhead"><div><span className="v2-eyebrow">RECENT SAMPLES</span><h2>Thermal evolution</h2></div><span className="v2-inline">Hot <i/> Cold <i/></span></div><div className="v2-historyplot"><Trace values={recent.map(s=>s.payload.hotC)} color="#bb6747" domain={domain}/><Trace values={recent.map(s=>s.payload.coldC)} color="#468982" domain={domain}/></div><div className="v2-axis"><span>Earlier</span><span>Latest · {recent.length} samples</span></div></section>
  <div className="v2-sectionhead v2-sensorhead"><div><span className="v2-eyebrow">SENSOR TELEMETRY</span><h2>Inside the oil circuit</h2></div><span>Six measurement groups</span></div>
  <section className="v2-grid">
  <Card name="Temperature" kicker="01 / °C" kind="v2-temp"><Value v={p.hotC} unit="°C"/><div className="v2-temprows">{[['Hot',p.hotC],['Cold',p.coldC],['Capillary',p.viscosityC],['Ambient',p.ambientC]].map(([label,v],i)=><div key={String(label)}><span>{label}</span><div><i style={{width:(numeric(v)?Math.max(0,Math.min(100,v)):0)+'%',background:['#bc684c','#6b9eaa','#bd9b67','#8ba79b'][i]}}/></div><b>{fmt(v,2)}°</b></div>)}</div></Card>
