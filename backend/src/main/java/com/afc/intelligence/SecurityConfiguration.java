@@ -13,13 +13,13 @@ import jakarta.servlet.DispatcherType;
 @Configuration
 class SecurityConfiguration {
     @Bean
-    CorsConfigurationSource cors(@Value("${afc.origin}") String origin){
+    UrlBasedCorsConfigurationSource corsConfigurationSource(@Value("${afc.origin}") String origin){
         CorsConfiguration c=new CorsConfiguration();c.setAllowedOrigins(List.of(origin));c.setAllowedMethods(List.of("GET","OPTIONS"));c.setAllowedHeaders(List.of("Authorization","Content-Type","Last-Event-ID"));
         UrlBasedCorsConfigurationSource s=new UrlBasedCorsConfigurationSource();s.registerCorsConfiguration("/api/**",c);return s;
     }
     @Bean @Profile("demo & !live")
-    SecurityFilterChain demo(HttpSecurity h)throws Exception{
-        return h.cors(c->{}).authorizeHttpRequests(a->a.dispatcherTypeMatchers(DispatcherType.ASYNC,DispatcherType.ERROR).permitAll().requestMatchers("/healthz").permitAll().requestMatchers("/api/v1/**").permitAll().anyRequest().denyAll()).build();
+    SecurityFilterChain demo(HttpSecurity h,UrlBasedCorsConfigurationSource corsConfigurationSource)throws Exception{
+        return h.cors(c->c.configurationSource(corsConfigurationSource)).authorizeHttpRequests(a->a.dispatcherTypeMatchers(DispatcherType.ASYNC,DispatcherType.ERROR).permitAll().requestMatchers("/healthz").permitAll().requestMatchers("/api/v1/**").permitAll().anyRequest().denyAll()).build();
     }
     @Bean @Profile("live")
     JwtDecoder decoder(@Value("${afc.issuer}") String issuer,@Value("${afc.audience}") String audience){
@@ -28,8 +28,8 @@ class SecurityConfiguration {
         d.setJwtValidator(new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefaultWithIssuer(issuer),aud));return d;
     }
     @Bean @Profile("live")
-    SecurityFilterChain live(HttpSecurity h, LiveSource source)throws Exception{
-        return h.cors(c->{}).authorizeHttpRequests(a->a.dispatcherTypeMatchers(DispatcherType.ASYNC,DispatcherType.ERROR).permitAll().requestMatchers("/healthz").permitAll().requestMatchers("/api/v1/**").access((auth,context)->{
+    SecurityFilterChain live(HttpSecurity h, LiveSource source,UrlBasedCorsConfigurationSource corsConfigurationSource)throws Exception{
+        return h.cors(c->c.configurationSource(corsConfigurationSource)).authorizeHttpRequests(a->a.dispatcherTypeMatchers(DispatcherType.ASYNC,DispatcherType.ERROR).permitAll().requestMatchers("/healthz").permitAll().requestMatchers("/api/v1/**").access((auth,context)->{
             var authentication=auth.get();
             var principal=authentication==null?null:authentication.getPrincipal();
             return new org.springframework.security.authorization.AuthorizationDecision(principal instanceof Jwt jwt && source.member(jwt.getSubject()));
