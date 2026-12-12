@@ -22,8 +22,8 @@ code,body,_=call('/api/v1/telemetry/latest',tokens['member'])
 assert code==200 and json.loads(body)['payload']['hotC']==58.42,(code,body)
 code,body,_=call('/api/v1/telemetry/history',tokens['member'])
 assert code==200 and len(json.loads(body))==1
-code,_,headers=call('/api/v1/telemetry/history',method='OPTIONS',extra={'Origin':'https://afc-ci.example','Access-Control-Request-Method':'GET','Access-Control-Request-Headers':'authorization'})
-assert code==200 and headers.get('access-control-allow-origin')=='https://afc-ci.example',(code,headers)
+code,_,headers=call('/api/v1/telemetry/history',method='OPTIONS',extra={'Origin':'http://127.0.0.1:3000','Access-Control-Request-Method':'GET','Access-Control-Request-Headers':'authorization'})
+assert code==200 and headers.get('access-control-allow-origin')=='http://127.0.0.1:3000',(code,headers)
 assert call('/api/v1/telemetry/history',method='OPTIONS',extra={'Origin':'https://wrong.example','Access-Control-Request-Method':'GET'})[0]==403
 req=urllib.request.Request(base+'/api/v1/telemetry/stream',headers={'Authorization':'Bearer '+tokens['member']})
 with urllib.request.urlopen(req,timeout=15) as stream:
