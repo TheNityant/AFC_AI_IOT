@@ -1,0 +1,63 @@
+import json, os, time, urllib.request, urllib.error, subprocess
+base='http://127.0.0.1:10000'
+tokens=json.load(open('/tmp/afc-ci-tokens.json'))
+def call(path,token=None,method='GET',extra=None):
+ headers=dict(extra or {})
+ if token: headers['Authorization']='Bearer '+token
+ req=urllib.request.Request(base+path,headers=headers,method=method)
+ try:
+  with urllib.request.urlopen(req,timeout=5) as r: return r.status,r.read(),{k.lower():v for k,v in r.headers.items()}
+ except urllib.error.HTTPError as e: return e.code,e.read(),{k.lower():v for k,v in e.headers.items()}
+for i in range(90):
+ try:
+  if call('/healthz')[0]==200: break
+ except OSError: pass
+ time.sleep(1)
+else: raise AssertionError('live readiness did not become healthy')
+for name in ['nonmember','writer','wrongAudience','expired','wrongIssuer']:
+ assert call('/api/v1/telemetry/history',tokens[name])[0] in (401,403),name
+assert call('/api/v1/telemetry/history')[0]==401
+assert call('/api/v1/telemetry/history',tokens['memberEC'])[0]==200
+code,body,_=call('/api/v1/telemetry/latest',tokens['member'])
+assert code==200 and json.loads(body)['payload']['hotC']==58.42,(code,body)
+code,body,_=call('/api/v1/telemetry/history',tokens['member'])
+assert code==200 and len(json.loads(body))==1
+code,_,headers=call('/api/v1/telemetry/history',method='OPTIONS',extra={'Origin':'http://127.0.0.1:3000','Access-Control-Request-Method':'GET','Access-Control-Request-Headers':'authorization'})
+assert code==200 and headers.get('access-control-allow-origin')=='http://127.0.0.1:3000',(code,headers)
+assert call('/api/v1/telemetry/history',method='OPTIONS',extra={'Origin':'https://wrong.example','Access-Control-Request-Method':'GET'})[0]==403
+req=urllib.request.Request(base+'/api/v1/telemetry/stream',headers={'Authorization':'Bearer '+tokens['member']})
+with urllib.request.urlopen(req,timeout=15) as stream:
+ assert 'text/event-stream' in stream.headers['Content-Type']
+ def next_sample():
+  event=''
+  while True:
+   line=stream.readline().decode()
+   if not line: raise AssertionError('stream disconnected')
+   if line.startswith('data:'): event+=line[5:].strip()
+   if not line.strip() and event: return json.loads(event)
+ assert next_sample()['payload']['hotC']==58.42
+ subprocess.run(['psql','-v','ON_ERROR_STOP=1','-c',"""insert into public.telemetry_samples(device_id,boot_id,sequence,sampled_at,source,payload) values ('20000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001',2,now(),'simulated','{"hotC":59.25}')"""],check=True)
+ assert next_sample()['payload']['hotC']==59.25
+print('PASS: live container readiness, JWT and membership denial, CORS, database read, SSE replay and new row')
+
+from datetime import datetime,timezone,timedelta
+from urllib.parse import urlencode
+now=datetime.now(timezone.utc)
+q={'from':(now-timedelta(hours=1)).isoformat(),'to':(now+timedelta(seconds=2)).isoformat(),'limit':1}
+path='/api/v1/telemetry/range?'
+assert call(path+urlencode(q))[0]==401
+assert call(path+urlencode(q),tokens['writer'])[0]==403
+code,body,_=call(path+urlencode(q),tokens['member'])
+p=json.loads(body)
+assert code==200 and p['storage']=='database' and p['samples'][0]['payload']['hotC']==59.25 and p['nextCursor'],(code,p)
+q.update(beforeTime=p['nextCursor']['sampledAt'],beforeId=p['nextCursor']['id'])
+code,body,_=call(path+urlencode(q),tokens['member'])
+p=json.loads(body)
+assert code==200 and p['samples'][0]['payload']['hotC']==58.42 and p['nextCursor'] is None,(code,p)
+q['limit']=1001
+assert call(path+urlencode(q),tokens['member'])[0]==400
+code,body,_=call('/api/v1/intelligence/readiness',tokens['member'])
+p=json.loads(body)
+assert code==200 and p['status']=='MODEL_NOT_QUALIFIED' and p['validMeasurements']==0 and p['prediction'] is None,(code,p)
+assert call('/api/v1/intelligence/readiness',tokens['nonmember'])[0]==403
+print('PASS: persisted range pagination, limits, authorization, private inference readiness')

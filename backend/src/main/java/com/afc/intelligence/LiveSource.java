@@ -2,6 +2,7 @@ package com.afc.intelligence;
 
 import com.zaxxer.hikari.*;
 import java.sql.*;
+import java.time.Instant;
 import java.util.*;
 import org.slf4j.*;
 import org.springframework.beans.factory.annotation.Value;
@@ -18,6 +19,7 @@ class LiveSource {
     private final HikariDataSource pool;
     private final TelemetryHub hub;
     private final UUID device;
+    private volatile long lastSuccessfulRefresh;
     private final ObjectMapper mapper=new ObjectMapper();
     private final Logger log=LoggerFactory.getLogger(getClass());
     LiveSource(TelemetryHub hub,@Value("${afc.device}") UUID device,@Value("${afc.jdbc-url}") String url,
@@ -38,8 +40,27 @@ class LiveSource {
                       rs.getLong("sequence"),rs.getTimestamp("sampled_at").toInstant(),rs.getTimestamp("ingested_at").toInstant(),rs.getString("source"),payload));
                 }
             }
+            lastSuccessfulRefresh=System.nanoTime();
         }catch(Exception ex){log.warn("Telemetry reconciliation failed: {}",ex.getClass().getSimpleName());}
     }
+    List<Sample> range(Instant from,Instant to,Instant before,Long beforeId,int limit) {
+        String sql="select id,device_id,boot_id,sequence,sampled_at,ingested_at,source,payload from public.telemetry_samples where device_id=? and sampled_at>=? and sampled_at<?"
+          +(before==null?"":" and (sampled_at,id)<(?,?)")+" order by sampled_at desc,id desc limit ?";
+        try(Connection c=pool.getConnection();PreparedStatement p=c.prepareStatement(sql)){
+            p.setObject(1,device);p.setTimestamp(2,Timestamp.from(from));p.setTimestamp(3,Timestamp.from(to));
+            int n=4;
+            if(before!=null){p.setTimestamp(n++,Timestamp.from(before));p.setLong(n++,beforeId);}
+            p.setInt(n,limit);p.setQueryTimeout(5);
+            var out=new ArrayList<Sample>();
+            try(ResultSet rs=p.executeQuery()){while(rs.next()){
+                var payload=mapper.readValue(rs.getString("payload"),new TypeReference<Map<String,Object>>(){});
+                out.add(new Sample(rs.getLong("id"),rs.getString("device_id"),rs.getString("boot_id"),
+                  rs.getLong("sequence"),rs.getTimestamp("sampled_at").toInstant(),rs.getTimestamp("ingested_at").toInstant(),rs.getString("source"),payload));
+            }}
+            return out;
+        }catch(Exception ex){log.warn("Historical read failed: {}",ex.getClass().getSimpleName());throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,"Historical data unavailable");}
+    }
+    boolean ready(){long last=lastSuccessfulRefresh;return last!=0 && System.nanoTime()-last<java.util.concurrent.TimeUnit.SECONDS.toNanos(10);}
     boolean member(String user){
         try(Connection c=pool.getConnection();PreparedStatement p=c.prepareStatement("select 1 from public.device_members where device_id=? and user_id=?")){
             p.setObject(1,device);p.setObject(2,UUID.fromString(user));p.setQueryTimeout(3);

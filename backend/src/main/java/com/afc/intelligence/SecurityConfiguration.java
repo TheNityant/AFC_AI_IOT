@@ -5,31 +5,35 @@ import org.springframework.context.annotation.*;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.oauth2.jwt.*;
+import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.core.*;
 import org.springframework.web.cors.*;
 import java.util.List;
+import jakarta.servlet.DispatcherType;
 
 @Configuration
 class SecurityConfiguration {
     @Bean
-    CorsConfigurationSource cors(@Value("${afc.origin}") String origin){
+    UrlBasedCorsConfigurationSource corsConfigurationSource(@Value("${afc.origin}") String origin){
         CorsConfiguration c=new CorsConfiguration();c.setAllowedOrigins(List.of(origin));c.setAllowedMethods(List.of("GET","OPTIONS"));c.setAllowedHeaders(List.of("Authorization","Content-Type","Last-Event-ID"));
         UrlBasedCorsConfigurationSource s=new UrlBasedCorsConfigurationSource();s.registerCorsConfiguration("/api/**",c);return s;
     }
     @Bean @Profile("demo & !live")
-    SecurityFilterChain demo(HttpSecurity h)throws Exception{
-        return h.cors(c->{}).authorizeHttpRequests(a->a.requestMatchers("/api/v1/**").permitAll().anyRequest().denyAll()).build();
+    SecurityFilterChain demo(HttpSecurity h,UrlBasedCorsConfigurationSource corsConfigurationSource)throws Exception{
+        return h.cors(c->c.configurationSource(corsConfigurationSource)).authorizeHttpRequests(a->a.dispatcherTypeMatchers(DispatcherType.ASYNC,DispatcherType.ERROR).permitAll().requestMatchers("/healthz").permitAll().requestMatchers("/api/v1/**").permitAll().anyRequest().denyAll()).build();
     }
     @Bean @Profile("live")
     JwtDecoder decoder(@Value("${afc.issuer}") String issuer,@Value("${afc.audience}") String audience){
-        NimbusJwtDecoder d=JwtDecoders.fromIssuerLocation(issuer);
-        OAuth2TokenValidator<Jwt> aud=j->j.getAudience().contains(audience)?OAuth2TokenValidatorResult.success():OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token","Incorrect audience",null));
+        NimbusJwtDecoder d=NimbusJwtDecoder.withJwkSetUri(issuer+"/.well-known/jwks.json")
+            .jwsAlgorithm(SignatureAlgorithm.RS256).jwsAlgorithm(SignatureAlgorithm.ES256).build();
+        OAuth2TokenValidator<Jwt> aud=j->j.getAudience()!=null && j.getAudience().contains(audience)?OAuth2TokenValidatorResult.success():OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token","Incorrect audience",null));
         d.setJwtValidator(new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefaultWithIssuer(issuer),aud));return d;
     }
     @Bean @Profile("live")
-    SecurityFilterChain live(HttpSecurity h, LiveSource source)throws Exception{
-        return h.cors(c->{}).authorizeHttpRequests(a->a.requestMatchers("/api/v1/**").access((auth,context)->{
-            var principal=auth.get().getPrincipal();
+    SecurityFilterChain live(HttpSecurity h, LiveSource source,UrlBasedCorsConfigurationSource corsConfigurationSource)throws Exception{
+        return h.cors(c->c.configurationSource(corsConfigurationSource)).authorizeHttpRequests(a->a.dispatcherTypeMatchers(DispatcherType.ASYNC,DispatcherType.ERROR).permitAll().requestMatchers("/healthz").permitAll().requestMatchers("/api/v1/**").access((auth,context)->{
+            var authentication=auth.get();
+            var principal=authentication==null?null:authentication.getPrincipal();
             return new org.springframework.security.authorization.AuthorizationDecision(principal instanceof Jwt jwt && source.member(jwt.getSubject()));
         }).anyRequest().denyAll()).oauth2ResourceServer(o->o.jwt(j->{})).build();
     }

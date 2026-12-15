@@ -1,5 +1,6 @@
 import os
 import secrets
+import math
 from typing import Literal
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
@@ -16,7 +17,7 @@ class InferenceRequest(BaseModel):
     observations: list[Observation] = Field(max_length=10000)
 
 def readiness(request: InferenceRequest):
-    valid = sum(x.source == "measured" and x.viscosity_mpa_s is not None and x.temperature_c is not None for x in request.observations)
+    valid = sum(x.source == "measured" and x.viscosity_mpa_s is not None and x.temperature_c is not None and math.isfinite(x.viscosity_mpa_s) and x.viscosity_mpa_s > 0 and math.isfinite(x.temperature_c) for x in request.observations)
     return {"request_id":request.request_id, "status":"MODEL_NOT_QUALIFIED", "valid_measurements":valid,
             "model_version":None, "prediction":None,
             "reason":"No trained and validated degradation model is registered."}

@@ -14,6 +14,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
       - run: mvn -B test
         working-directory: backend
   frontend:
@@ -40,3 +42,75 @@ jobs:
         working-directory: intelligence
       - run: python -m unittest discover -s tests
         working-directory: intelligence
+  deployment-smoke:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ci-postgres-password
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGPASSWORD: ci-postgres-password
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Apply migrations and verify permissions
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/ci_bootstrap.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/001_telemetry.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/setup/reader_role.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/002_device_ingestion.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/device_ingestion.sql
+      - name: Build production Dockerfile
+        run: docker build -t afc-ci backend
+      - name: Start private inference service
+        run: |
+          python3 -m venv /tmp/afc-ml
+          /tmp/afc-ml/bin/pip install -r intelligence/requirements.txt
+          AFC_INFERENCE_TOKEN=ci-only-inference /tmp/afc-ml/bin/uvicorn main:app --app-dir intelligence --host 127.0.0.1 --port 8001 >/tmp/afc-ml.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8001/openapi.json >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8001/openapi.json >/dev/null
+      - name: Test actual live container
+        run: |
+          node tests/ci_oidc.mjs >/tmp/afc-oidc.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/jwks >/dev/null && break; sleep 1; done
+          docker run -d --name afc-ci --network host \
+            -e AFC_JDBC_URL='jdbc:postgresql://127.0.0.1:5432/postgres?sslmode=disable' \
+            -e AFC_DB_USER=afc_reader -e AFC_DB_PASSWORD=ci-only-password \
+            -e AFC_DEVICE_ID=20000000-0000-0000-0000-000000000001 \
+            -e AFC_JWT_ISSUER=http://127.0.0.1:8765 \
+            -e AFC_INFERENCE_ORIGIN=http://127.0.0.1:8001 -e AFC_INFERENCE_TOKEN=ci-only-inference \
+            -e AFC_FRONTEND_ORIGIN=http://127.0.0.1:3000 afc-ci
+          python3 tests/live_smoke.py
+      - name: Build and verify actual browser dashboard
+        working-directory: frontend
+        env:
+          NEXT_PUBLIC_API_ORIGIN: http://127.0.0.1:10000
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:8765
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-only-fake-public-key
+        run: |
+          npm install --no-audit --no-fund
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+          npm run build
+          npm run start -- --hostname 127.0.0.1 > /tmp/afc-next.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3000 >/dev/null && break; sleep 1; done
+          node tests/live_browser.mjs
+      - name: Container diagnostics
+        if: always()
+        run: docker logs afc-ci || true
+      - name: Cleanup
+        if: always()
+        run: docker rm -f afc-ci || true
