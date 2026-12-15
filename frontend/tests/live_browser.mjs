@@ -27,7 +27,11 @@ try{
  insert(4,61.25);
  await page.locator('.v2-hero-value').filter({hasText:'61.25'}).waitFor({timeout:15000});
  await page.getByRole('button',{name:'Scientific analysis'}).click();
+ await page.getByRole('button',{name:'Load history'}).click();
+ await page.getByText('4 archived samples',{exact:false}).waitFor({timeout:15000});
  await page.getByRole('button',{name:'Predictive maintenance'}).click();
+ await page.getByRole('button',{name:'Check data readiness'}).click();
+ await page.getByText('0 usable measurement pairs / 4 samples examined',{exact:false}).waitFor({timeout:15000});
  assert.equal(await page.getByRole('button',{name:'Generate prediction — model not qualified'}).isDisabled(),true);
  await page.getByRole('button',{name:'Live overview'}).click();
  await page.setViewportSize({width:390,height:844});

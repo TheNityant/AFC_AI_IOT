@@ -14,6 +14,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
       - run: mvn -B test
         working-directory: backend
   frontend:
@@ -73,6 +75,13 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/tests/device_ingestion.sql
       - name: Build production Dockerfile
         run: docker build -t afc-ci backend
+      - name: Start private inference service
+        run: |
+          python3 -m venv /tmp/afc-ml
+          /tmp/afc-ml/bin/pip install -r intelligence/requirements.txt
+          AFC_INFERENCE_TOKEN=ci-only-inference /tmp/afc-ml/bin/uvicorn main:app --app-dir intelligence --host 127.0.0.1 --port 8001 >/tmp/afc-ml.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8001/openapi.json >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8001/openapi.json >/dev/null
       - name: Test actual live container
         run: |
           node tests/ci_oidc.mjs >/tmp/afc-oidc.log 2>&1 &
@@ -82,6 +91,7 @@ jobs:
             -e AFC_DB_USER=afc_reader -e AFC_DB_PASSWORD=ci-only-password \
             -e AFC_DEVICE_ID=20000000-0000-0000-0000-000000000001 \
             -e AFC_JWT_ISSUER=http://127.0.0.1:8765 \
+            -e AFC_INFERENCE_ORIGIN=http://127.0.0.1:8001 -e AFC_INFERENCE_TOKEN=ci-only-inference \
             -e AFC_FRONTEND_ORIGIN=http://127.0.0.1:3000 afc-ci
           python3 tests/live_smoke.py
       - name: Build and verify actual browser dashboard
