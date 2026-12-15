@@ -1,0 +1,9 @@
+# Monitoring milestone 2
+Base: b6fcca5 staging baseline. Deploy this branch only after exact-commit CI and review.
+
+- GET /api/v1/telemetry/range?from=UTC&to=UTC&limit=500: half-open acquisition interval (max 31 days); descending (sampled_at,id) keyset pagination. Send nextCursor.sampledAt as beforeTime and nextCursor.id as beforeId. Maximum 1000. Same device membership as live endpoints. Demo uses bounded memory. New or late inserts can change subsequent pages; this is not a transaction snapshot or lossless SSE replay.
+- Scientific archive is independent of live sample buffer. Existing chart and CSV render one page; load older pages as needed.
+- GET /api/v1/intelligence/readiness: Java sends at most 1000 recent (last 24h) observations to private Python service. It uses capillary temperature and reported viscosity, not hot-oil temperature. Python counts measured, finite, positive viscosity pairs. It returns no model prediction. The count is not calibration validation. Java does not expose credentials to browser.
+- Run Python with intelligence/Dockerfile, private network or HTTPS, shared high-entropy AFC_INFERENCE_TOKEN set in both services; set AFC_INFERENCE_ORIGIN on Java (no trailing route). No DB credentials in Python. Leave both variables empty for disabled readiness (503). This is a synchronous bounded readiness request, not a durable job.
+- No new schema migration needed. Existing 001, reader role, 002 still required. No changes to ESP payload. Existing live polling stays bounded; historical query repairs visibility of stored data, not automatic lossless catch-up.
+- Still pending: physical firmware and gateway/offline buffer, hosted Supabase REST/OTP and actual cloud verification, private Realtime wakeup or durable reconciliation, QR pairing, experiment/calibration metadata, feature jobs, trained model, durable prediction results and uncertainty.
