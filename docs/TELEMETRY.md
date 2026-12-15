@@ -1,0 +1,7 @@
+# Telemetry v1
+
+One synchronized record per device sample. UUID device_id, UUID boot_id, monotonically increasing sequence within boot, sampled_at UTC and server ingested_at UTC. Unique (device_id, boot_id, sequence). JSON payload includes nullable hotC, coldC, viscosityC, ambientC, p1Bar, p2Bar, flowLpm, viscosityMpaS, waterActivity, fanOn, calibrationVersion, quality and raw. Source is measured or simulated. Water activity is dimensionless, not concentration. Null means unavailable. Preserve raw codes in raw and never substitute zero for missing data.
+
+Derived delta pressure and cooling delta are display calculations only when both inputs are valid. Viscosity validity depends on capillary flow, calibrated geometry, laminar conditions and sensor quality; no fabricated RUL. Backend SSE sends complete snapshots as event telemetry, event ID is database identity (demo uses sequence). Latest ordering uses sampled_at, not arrival. Historical range endpoint currently exposes a bounded recent tail. Production replay, clock sanity, stale thresholds, retention and per-sensor quality flags require validation.
+
+Use a fresh Supabase development project for migration. Create devices and device_members as admin; provision a dedicated SQL reader with SELECT only on public.telemetry_samples and public.device_members. Never use the project admin DB role in deployed backend. A restricted ingestion mechanism for the Pi is not implemented yet.

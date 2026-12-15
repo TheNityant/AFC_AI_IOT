@@ -1,0 +1,8 @@
+server:
+  address: ${AFC_BIND_ADDRESS:127.0.0.1}
+afc:
+  jdbc-url: ${AFC_JDBC_URL}
+  db-user: ${AFC_DB_USER}
+  db-password: ${AFC_DB_PASSWORD}
+  issuer: ${AFC_JWT_ISSUER}
+  audience: ${AFC_JWT_AUDIENCE:authenticated}
