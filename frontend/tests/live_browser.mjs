@@ -30,6 +30,18 @@ try{
  await page.getByRole('button',{name:'Viscosity branch',exact:true}).click();
  await page.getByText('Capillary measurement',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Hot sensor',exact:true}).click();
+ await page.getByRole('button',{name:'Switch to light theme'}).click();
+ assert.equal(await page.locator('.shell').getAttribute('data-theme'),'light');
+ await page.getByRole('button',{name:'Switch to dark theme'}).click();
+ assert.equal(await page.locator('.shell').getAttribute('data-theme'),'dark');
+ await page.getByRole('button',{name:'30',exact:true}).click();
+ assert.equal(await page.getByRole('button',{name:'30',exact:true}).getAttribute('aria-pressed'),'true');
+ await page.getByRole('button',{name:'Ambient',exact:true}).click();
+ assert.equal(await page.getByRole('button',{name:'Ambient',exact:true}).getAttribute('aria-pressed'),'false');
+ await page.getByRole('button',{name:'Expand 3D view'}).click();
+ await page.locator('.twin-expanded').waitFor();
+ await page.keyboard.press('Escape');
+ await page.locator('.twin-expanded').waitFor({state:'detached'});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
  insert(4,61.25);
  await page.locator('.v2-hero-value').filter({hasText:'61.25'}).waitFor({timeout:15000});

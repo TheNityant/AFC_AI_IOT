@@ -1,5 +1,5 @@
 'use client';
-import type {CSSProperties} from 'react';
+import {memo,useMemo,useState,type CSSProperties} from 'react';
 import dynamic from 'next/dynamic';
 import {motion,useReducedMotion} from 'motion/react';
 import {Thermometer,Droplet,Gauge,Waves,ArrowLeftRight,Fan} from 'lucide-react';
@@ -33,29 +33,49 @@ function ThermalArt({p,stale}:{p:Payload,stale:boolean}){
  <path d="M32 180q28-23 56 0t56 0t56 0t56 0" stroke="currentColor" strokeOpacity=".12" strokeWidth="1.5" fill="none"/>
  <text x="150" y="222" textAnchor="middle" fontSize="11" fill="currentColor" opacity=".65">{stale?'Awaiting current data':numeric(p.hotC)?'Thermal condition':'Temperature unavailable'}</text></svg>
 }
-export default function Overview({p,recent,stale,rate,condition}:{p:Payload,recent:Sample[],stale:boolean,rate:number|null,condition:string}){
+type ThermalKey='hotC'|'coldC'|'viscosityC'|'ambientC';
+const thermalChannels:{key:ThermalKey;label:string;color:string}[]=[{key:'hotC',label:'Hot oil',color:'#f59b67'},{key:'coldC',label:'Cooled oil',color:'#55c9e4'},{key:'viscosityC',label:'Capillary',color:'#dab87a'},{key:'ambientC',label:'Ambient',color:'#8ed5ac'}];
+function ThermalChart({recent}:{recent:Sample[]}){
+ const [windowSize,setWindowSize]=useState(90),[hidden,setHidden]=useState<ThermalKey[]>([]),[cursor,setCursor]=useState<number|null>(null);
+ const rows=useMemo(()=>recent.slice(-windowSize),[recent,windowSize]);
+ const active=thermalChannels.filter(c=>!hidden.includes(c.key));
+ const valid=rows.flatMap(s=>active.map(c=>s.payload[c.key])).filter(numeric);
+ const lo=valid.length?Math.floor(Math.min(...valid)-1):0,hi=valid.length?Math.ceil(Math.max(...valid)+1):1;
+ const first=rows.length?Date.parse(rows[0].sampledAt):0,last=rows.length?Date.parse(rows[rows.length-1].sampledAt):0;
+ const x=(s:Sample)=>48+600*(Date.parse(s.sampledAt)-first)/Math.max(1,last-first);
+ const y=(v:number)=>158-134*(v-lo)/Math.max(1,hi-lo);
+ const selected=rows[Math.min(cursor??Math.max(0,rows.length-1),Math.max(0,rows.length-1))];
+ const time=(s:Sample|undefined)=>s?new Date(s.sampledAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}):'—';
+ return <section className="weather-trend"><div className="weather-heading"><div><span className="weather-kicker">LIVE HISTORY / ACQUISITION TIME</span><h2>Thermal signature</h2></div><div className="chart-windows" aria-label="Sample window">{[30,60,90].map(n=><button key={n} aria-pressed={windowSize===n} onClick={()=>{setWindowSize(n);setCursor(null)}}>{n}</button>)}</div></div>
+ <div className="weather-chart-legend">{thermalChannels.map(c=><button key={c.key} aria-pressed={!hidden.includes(c.key)} onClick={()=>setHidden(old=>old.includes(c.key)?old.filter(k=>k!==c.key):old.length<3?[...old,c.key]:old)}><i style={{background:c.color}}/>{c.label}</button>)}</div>
+ {rows.length>0&&valid.length>0?<><svg className="thermal-plot" viewBox="0 0 668 180" role="img" aria-label="Recorded temperature channels by acquisition time, degrees Celsius">
+ {[0,1,2,3,4].map(i=>{const v=lo+(hi-lo)*i/4;return <g key={i}><path d={'M48 '+y(v)+'H648'} stroke="currentColor" opacity=".11" strokeDasharray="3 5"/><text x="40" y={y(v)+4} textAnchor="end" fill="currentColor" opacity=".65" fontSize="10">{v.toFixed(1)}°</text></g>})}
+ {active.map(c=>{const d=rows.map((s,i)=>{const v=s.payload[c.key];return numeric(v)?((i===0||!numeric(rows[i-1].payload[c.key]))?'M':'L')+x(s)+' '+y(v):''}).join(' ');return <g key={c.key}><path d={d} stroke={c.color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" fill="none" vectorEffect="non-scaling-stroke"/>{selected&&numeric(selected.payload[c.key])&&<circle cx={x(selected)} cy={y(selected.payload[c.key] as number)} r="3.6" fill={c.color} stroke="currentColor" strokeWidth=".7"/>}</g>})}
+ {selected&&<path d={'M'+x(selected)+' 19V158'} stroke="currentColor" opacity=".35" strokeDasharray="3 3"/>}
+ </svg><div className="weather-chart-axis"><span>{time(rows[0])}</span><span>{rows.length} recorded samples</span><span>{time(rows.at(-1))}</span></div>
+ <div className="chart-scrub"><label htmlFor="thermal-scrub">Inspect reading · {time(selected)}</label><input id="thermal-scrub" aria-label="Inspect recorded temperature sample" type="range" min={0} max={Math.max(0,rows.length-1)} value={Math.min(cursor??rows.length-1,rows.length-1)} onChange={e=>setCursor(Number(e.target.value))}/><button onClick={()=>setCursor(null)}>Latest</button></div><div className="chart-readout">{active.map(c=><div key={c.key}><span><i style={{background:c.color}}/>{c.label}</span><strong>{fmt(selected?.payload[c.key],2)}°</strong></div>)}</div></>:<div className="chart-empty"><ActivityPlaceholder/><strong>Waiting for recorded temperatures</strong><span>Actual sensor readings will appear here.</span></div>}
+ </section>
+}
+function ActivityPlaceholder(){return <Thermometer size={27} strokeWidth={1.4}/>}
+
+function Overview({p,recent,stale,rate,condition}:{p:Payload,recent:Sample[],stale:boolean,rate:number|null,condition:string}){
  const cooling=!stale&&numeric(rate)&&rate<-.1, heating=!stale&&numeric(rate)&&rate>.1;
  const mode=stale?'neutral':cooling?'cooling':heating?'heating':'steady';
  const delta=diff(p.p1Bar,p.p2Bar),cool=diff(p.hotC,p.coldC);
- const temperatures=recent.flatMap(s=>[s.payload.hotC,s.payload.coldC,s.payload.viscosityC,s.payload.ambientC]).filter(numeric);
- const domain:[number,number]|undefined=temperatures.length?[Math.min(...temperatures)-1,Math.max(...temperatures)+1]:undefined;
  const state=stale?'Fan state unavailable':p.fanOn===true?'Fan on · fixed speed':p.fanOn===false?'Fan off':'Fan state unavailable';
  const tempRows:[string,unknown,string][]=[['Hot oil',p.hotC,'#b95c36'],['Cooled oil',p.coldC,'#337c9a'],['Capillary',p.viscosityC,'#9c6c43'],['Ambient',p.ambientC,'#568879']];
  return <div className={'weather-overview '+mode}>
  <section className="weather-hero">
   <div className="weather-hero-main"><div className="weather-kicker"><span className="weather-dot"/>{stale?'NO CURRENT TELEMETRY':'LIVE THERMAL CONDITION'}</div>
-   <h1>Hydraulic oil</h1><div className="v2-hero-value weather-number">{fmt(p.hotC,2)}<span>°C</span></div>
+   <h1>Oil temperature</h1><div className="v2-hero-value weather-number">{fmt(p.hotC,2)}<span>°C</span></div>
    <div className="weather-condition">{stale?'Waiting for readings':condition}</div>
    <div className="weather-hero-meta"><span>{cooling?'↘':heating?'↗':'→'} {numeric(rate)&&!stale?fmt(rate,2)+' °C/min':'Trend unavailable'}</span><span>Hot oil temperature</span></div>
   </div><ThermalArt p={p} stale={stale}/>
   <div className="weather-hero-bottom"><div><span>COOLED OIL</span><strong>{fmt(p.coldC,2)}<small> °C</small></strong></div><div><span>COOLING DIFFERENCE</span><strong>{fmt(cool,2)}<small> °C</small></strong></div><div><span>AMBIENT</span><strong>{fmt(p.ambientC,2)}<small> °C</small></strong></div></div>
  </section>
- <section className="weather-trend"><div className="weather-heading"><div><span className="weather-kicker">RECENT MEASUREMENTS</span><h2>Temperature over time</h2></div><span className="weather-sub">{recent.length} samples</span></div>
- <div className="weather-chart-legend">{tempRows.map(([label,,color])=><span key={label}><i style={{background:color}}/>{label}</span>)}</div>
- <div className="weather-chart">{(['hotC','coldC','viscosityC','ambientC'] as const).map((k,i)=><Trace key={k} values={recent.map(s=>s.payload[k])} color={tempRows[i][2]} domain={domain}/>)}</div><div className="weather-chart-axis"><span>Earlier</span><span>Latest reading</span></div>
- </section>
+ <ThermalChart recent={recent}/>
  <section className="weather-circuit"><div className="weather-heading"><div><span className="weather-kicker">SYSTEM VISUALIZATION</span><h2>Oil in motion</h2></div><span className="weather-sub">{state}</span></div>
- <div className="weather-circuit-body"><div className="weather-loop-stage"><HydraulicTwin p={p} stale={stale}/></div><aside className="weather-circuit-summary"><div><span>FLOW RATE</span><strong>{fmt(p.flowLpm,4)}<small> L/min</small></strong></div><div><span>PRESSURE DIFFERENCE</span><strong>{fmt(delta,4)}<small> bar</small></strong></div><div><span>COOLING DIFFERENCE</span><strong>{fmt(cool,3)}<small> °C</small></strong></div><p>Select a component in the interactive model to inspect associated live telemetry. No actuator controls.</p></aside></div></section>
+ <div className="weather-circuit-body"><div className="weather-loop-stage"><HydraulicTwin p={p} stale={stale}/></div></div></section>
  <div className="weather-heading weather-sensor-heading"><div><span className="weather-kicker">SENSOR TELEMETRY</span><h2>Oil condition at a glance</h2></div><span className="weather-sub">Six measurement groups</span></div>
  <section className="weather-grid">
  <Metric kind="temperature" title="Temperature"><Value v={p.hotC} unit="°C"/><div className="weather-thermals">{tempRows.map(([label,v,c])=><div key={label}><div className="weather-therm-track"><i style={{height:numeric(v)?Math.min(100,Math.max(0,v))+'%':'0%',background:c}}/></div><strong>{fmt(v,2)}°</strong><span>{label}</span></div>)}</div><p>All four thermal channels · illustrative 0–100°C scale</p></Metric>
@@ -67,3 +87,5 @@ export default function Overview({p,recent,stale,rate,condition}:{p:Payload,rece
  </section><p className="weather-note">Thermal theme is illustrative, not a calibrated safety limit. Stale values are retained for context, not treated as live readings.</p>
  </div>
 }
+
+export default memo(Overview);
