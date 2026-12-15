@@ -2,6 +2,7 @@
 import {memo,useMemo,useState,type CSSProperties} from 'react';
 import dynamic from 'next/dynamic';
 import ThermalSpotlight from './thermal-spotlight';
+import MeasurementDeck from './measurement-deck';
 import {Thermometer,ArrowDownRight,ArrowUpRight,Minus,Droplet,Activity,Wind,Gauge,ArrowLeftRight} from 'lucide-react';
 import {type Sample,type Payload,fmt,numeric,diff} from '../lib/telemetry';
 
@@ -54,7 +55,7 @@ function Instrument({value,unit,places=4}:{value:unknown;unit:string;places?:num
 function Overview({p,recent,stale,rate,condition}:{p:Payload;recent:Sample[];stale:boolean;rate:number|null;condition:string}){
  const cooling=!stale&&numeric(rate)&&rate<-.1,heating=!stale&&numeric(rate)&&rate>.1;
  const thermal=stale?'unknown':cooling?'cooling':heating?'heating':'steady';
- const delta=diff(p.p1Bar,p.p2Bar),cool=diff(p.hotC,p.coldC);
+ const cool=diff(p.hotC,p.coldC);
  const fan=stale?'Unavailable':p.fanOn===true?'On':p.fanOn===false?'Off':'Unavailable';
  const TrendIcon=cooling?ArrowDownRight:heating?ArrowUpRight:Minus;
  return <div className="weather-overview" data-thermal={thermal}>
@@ -66,16 +67,8 @@ function Overview({p,recent,stale,rate,condition}:{p:Payload;recent:Sample[];sta
  </ThermalSpotlight>
  <section className="weather-circuit"><div className="section-heading"><div><h2>Hydraulic circuit</h2><p>Inspect the circulating system</p></div><span className="section-aside">Conceptual model</span></div><HydraulicTwin p={p} stale={stale}/></section>
  </section>
- <section className="instrument-strip" aria-label="Key oil measurements"><div><span><Droplet size={15}/>Dynamic viscosity</span><Instrument value={p.viscosityMpaS} unit="mPa·s"/></div><div><span><Gauge size={15}/>Differential pressure</span><Instrument value={delta} unit="bar"/></div><div><span><ArrowLeftRight size={15}/>Flow rate</span><Instrument value={p.flowLpm} unit="L/min"/></div><div><span><Activity size={15}/>Water activity</span><Instrument value={p.waterActivity} unit="aw"/></div></section>
+ <MeasurementDeck p={p} recent={recent} stale={stale}/>
  <ThermalChart recent={recent}/>
- <section className="sensor-panel"><div className="section-heading"><div><h2>Measurements</h2><p>Latest received sample</p></div>{stale&&<span className="section-aside">Not current</span>}</div><div className="weather-grid">
- <article className="weather-metric"><h3>Temperature</h3><dl><Measurement label="Hot oil" value={p.hotC} unit="°C"/><Measurement label="Cooled oil" value={p.coldC} unit="°C"/><Measurement label="Capillary" value={p.viscosityC} unit="°C"/><Measurement label="Ambient" value={p.ambientC} unit="°C"/></dl></article>
- <article className="weather-metric"><h3>Dynamic viscosity</h3><dl><Measurement label="Reported viscosity" value={p.viscosityMpaS} unit="mPa·s" places={4}/></dl><div className="metric-history"><Trace label="Recent viscosity measurements" values={recent.map(s=>s.payload.viscosityMpaS)}/></div></article>
- <article className="weather-metric"><h3>Pressure</h3><dl><Measurement label="Upstream (P1)" value={p.p1Bar} unit="bar" places={4}/><Measurement label="Downstream (P2)" value={p.p2Bar} unit="bar" places={4}/><Measurement label="Difference (ΔP)" value={delta} unit="bar" places={4}/></dl></article>
- <article className="weather-metric"><h3>Water activity</h3><dl><Measurement label="Water activity" value={p.waterActivity} unit="aw" places={4}/></dl><div className="activity-track" role="img" aria-label={numeric(p.waterActivity)&&p.waterActivity>=0&&p.waterActivity<=1?'Reported water activity on a 0–1 scale':'Water activity scale unavailable'}>{numeric(p.waterActivity)&&p.waterActivity>=0&&p.waterActivity<=1&&<i style={{width:(p.waterActivity*100)+'%'}}/>}</div><div className="scale-ticks"><span>0</span><span>1</span></div></article>
- <article className="weather-metric"><h3>Flow</h3><dl><Measurement label="Volumetric flow" value={p.flowLpm} unit="L/min" places={4}/></dl><div className="metric-history"><Trace label="Recent flow measurements" values={recent.map(s=>s.payload.flowLpm)}/></div></article>
- <article className="weather-metric"><h3>Cooling</h3><dl><Measurement label="Hot − cold (ΔT)" value={cool} unit="°C" places={3}/><div className="measurement"><dt>Fan state</dt><dd>{fan}</dd></div></dl></article>
- </div></section>
  <p className="weather-note">A dash indicates missing data. Last-known readings remain visible when the stream is stale. Background colors represent illustrative temperature bands; they are not equipment alarm thresholds.</p>
  </div>
 }

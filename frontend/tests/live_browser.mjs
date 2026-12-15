@@ -25,6 +25,14 @@ try{
  await page.getByText('SIMULATED TELEMETRY · NOT PHYSICAL READINGS',{exact:false}).waitFor();
  await page.getByText('STREAM CONNECTED',{exact:false}).waitFor({timeout:10000});
  assert.equal(await page.locator('.weather-metric').count(),6);
+ await page.getByRole('region',{name:'Oil measurements'}).waitFor();
+ await page.locator('.meter-temperature .temp-channel').nth(3).waitFor();
+ assert.equal(await page.locator('.meter-temperature .temp-channel').count(),4);
+ assert.equal(await page.locator('.meter-pressure .pressure-row').count(),2);
+ await page.locator('.meter-water').getByText('Awaiting sensor').waitFor();
+ assert.ok((await page.locator('.meter-viscosity .meter-reading').innerText()).includes('45.0000'));
+ assert.ok((await page.locator('.meter-flow .meter-reading').innerText()).includes('2.5000'));
+
  await page.getByRole('heading',{name:'Hydraulic circuit'}).waitFor();
  await page.locator('.twin-viewport[data-renderer="ready"],.twin-viewport[data-renderer="fallback"]').waitFor({timeout:20000});
  await page.getByRole('button',{name:'Viscosity branch',exact:true}).click();
@@ -58,6 +66,8 @@ try{
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
  mkdirSync('/tmp/afc-visual',{recursive:true});
  await page.screenshot({path:'/tmp/afc-visual/overview-desktop.png',fullPage:true,animations:'disabled'});
+ await page.locator('.measurement-deck').screenshot({path:'/tmp/afc-visual/measurements-desktop.png',animations:'disabled'});
+
  insert(4,61.25);
  await page.locator('.v2-hero-value').filter({hasText:'61.25'}).waitFor({timeout:15000});
  await page.getByRole('button',{name:'Scientific analysis'}).click();
@@ -69,6 +79,7 @@ try{
  assert.equal(await page.getByRole('button',{name:'Generate prediction — model not qualified'}).isDisabled(),true);
  await page.getByRole('button',{name:'Live overview'}).click();
  await page.setViewportSize({width:390,height:844});
+ await page.locator('.measurement-deck').screenshot({path:'/tmp/afc-visual/measurements-mobile.png',animations:'disabled'});
  await page.locator('.twin-viewport[data-renderer="ready"],.twin-viewport[data-renderer="fallback"]').waitFor({timeout:20000});
  await page.locator('.twin-viewport').scrollIntoViewIfNeeded();
  if(await page.locator('.twin-viewport').getAttribute('data-renderer')==='ready') await page.locator('.twin-canvas canvas[data-frame="ready"]').waitFor();
