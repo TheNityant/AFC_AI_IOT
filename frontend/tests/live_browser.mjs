@@ -70,6 +70,22 @@ try{
  await page.setViewportSize({width:390,height:844});
  await page.locator('.twin-viewport[data-renderer="ready"],.twin-viewport[data-renderer="fallback"]').waitFor({timeout:20000});
  await page.screenshot({path:'/tmp/afc-visual/overview-mobile.png',fullPage:true,animations:'disabled'});
+ for(const width of [360,390,430,768,1024,1366]){
+  await page.setViewportSize({width,height:width<500?844:900});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'horizontal overflow at '+width);
+  assert.equal(await page.locator('.weather-metric').count(),6);
+  if(width<700){
+   const nav=await page.getByRole('navigation',{name:'Dashboard views'}).boundingBox();
+   assert.ok(nav&&nav.y+nav.height<=845&&nav.y>650,'bottom nav at '+width);
+   assert.ok((await page.getByRole('button',{name:'Scientific analysis'}).boundingBox())?.height>=44);
+  }
+  await page.screenshot({path:'/tmp/afc-visual/overview-'+width+'.png',fullPage:true,animations:'disabled'});
+ }
+ await page.setViewportSize({width:390,height:844});
+ await page.getByRole('button',{name:'Scientific analysis'}).click();
+ await page.getByRole('button',{name:'Load history'}).waitFor();
+ await page.getByRole('button',{name:'Live overview'}).click();
+ await page.locator('.twin-viewport[data-renderer="ready"],.twin-viewport[data-renderer="fallback"]').waitFor({timeout:20000});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
  assert.deepEqual(errors,[]);
  console.log('PASS: production Next app, auth gate, seeded test session, database-to-SSE-to-render update, navigation, mobile width');

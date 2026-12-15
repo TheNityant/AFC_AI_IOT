@@ -1,6 +1,7 @@
 'use client';
 import {memo,useMemo,useState,type CSSProperties} from 'react';
 import dynamic from 'next/dynamic';
+import ThermalSpotlight from './thermal-spotlight';
 import {Thermometer,ArrowDownRight,ArrowUpRight,Minus,Droplet,Activity,Wind,Gauge,ArrowLeftRight} from 'lucide-react';
 import {type Sample,type Payload,fmt,numeric,diff} from '../lib/telemetry';
 
@@ -23,7 +24,7 @@ function ThermalChart({recent}:{recent:Sample[]}){
  const time=(s:Sample|undefined)=>s?new Date(s.sampledAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}):'—';
  return <section className="weather-trend"><div className="weather-heading"><div><h2>Temperature history</h2><p>Acquisition time · °C</p></div><div className="chart-windows" aria-label="Sample window">{[30,60,90].map(n=><button key={n} aria-pressed={windowSize===n} onClick={()=>{setWindowSize(n);setCursor(null)}}>{n}</button>)}</div></div>
  <div className="weather-chart-legend">{thermalChannels.map(c=><button key={c.key} aria-pressed={!hidden.includes(c.key)} onClick={()=>setHidden(old=>old.includes(c.key)?old.filter(k=>k!==c.key):old.length<3?[...old,c.key]:old)}><i style={{background:c.color}}/>{c.label}</button>)}</div>
- {rows.length>0&&valid.length>0?<><svg className="thermal-plot" viewBox="0 0 668 180" role="img" aria-label="Recorded temperature channels by acquisition time, degrees Celsius">
+ {rows.length>0&&valid.length>0?<><svg className="thermal-plot" viewBox="0 0 668 180" preserveAspectRatio="none" role="img" aria-label="Recorded temperature channels by acquisition time, degrees Celsius">
  {[0,1,2,3,4].map(i=>{const v=lo+(hi-lo)*i/4;return <g key={i}><path d={'M48 '+y(v)+'H648'} stroke="currentColor" opacity=".11" strokeDasharray="3 5"/><text x="40" y={y(v)+4} textAnchor="end" fill="currentColor" opacity=".65" fontSize="10">{v.toFixed(1)}°</text></g>})}
  {active.map(c=>{const d=rows.map((s,i)=>{const v=s.payload[c.key];return numeric(v)?((i===0||!numeric(rows[i-1].payload[c.key]))?'M':'L')+x(s)+' '+y(v):''}).join(' ');return <g key={c.key}><path d={d} stroke={c.color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" fill="none" vectorEffect="non-scaling-stroke"/>{selected&&numeric(selected.payload[c.key])&&<circle cx={x(selected)} cy={y(selected.payload[c.key] as number)} r="3.6" fill={c.color} stroke="currentColor" strokeWidth=".7"/>}</g>})}
  {selected&&<path d={'M'+x(selected)+' 19V158'} stroke="currentColor" opacity=".35" strokeDasharray="3 3"/>}
@@ -46,7 +47,7 @@ function Measurement({label,value,unit,places=2}:{label:string;value:unknown;uni
 function ThermalScale({value,stale}:{value:unknown;stale:boolean}){
  const valid=!stale&&numeric(value);
  const marker=valid?Math.max(0,Math.min(100,((value as number)-20)/65*100)):0;
- return <div className="thermal-scale"><div className="scale-caption"><span>Temperature color scale</span><span>{valid?'Current reading':'No current reading'}</span></div><div className="scale-track" role="img" aria-label="Illustrative temperature color scale from 20 to 85 degrees Celsius">{valid&&<i style={{left:marker+'%'}}/>}</div><div className="scale-ticks"><span>20°</span><span>40°</span><span>60°</span><span>85°</span></div></div>;
+ return <div className="thermal-scale"><div className="scale-caption"><span>Thermal color scale</span><span>{valid?'Current reading':'No current reading'}</span></div><div className="scale-track" role="img" aria-label="Illustrative temperature color scale from 20 to 85 degrees Celsius">{valid&&<i style={{left:marker+'%'}}/>}</div><div className="scale-ticks"><span>20°</span><span>40°</span><span>60°</span><span>85°</span></div></div>;
 }
 function Instrument({value,unit,places=4}:{value:unknown;unit:string;places?:number}){return <div className="instrument-value">{fmt(value,places)} <small>{unit}</small></div>}
 
@@ -58,13 +59,13 @@ function Overview({p,recent,stale,rate,condition}:{p:Payload;recent:Sample[];sta
  const hotSeries=recent.map(s=>s.payload.hotC);
  const TrendIcon=cooling?ArrowDownRight:heating?ArrowUpRight:Minus;
  return <div className="weather-overview" data-thermal={thermal}>
- <section className="weather-hero"><div className="section-heading"><h2>Oil temperature</h2><span className="reading-state"><i/>{stale?'Not current':'Receiving data'}</span></div>
- <div className="primary-reading"><span>Hot oil · PT100</span><div className="v2-hero-value weather-number">{fmt(p.hotC,2)}<small>°C</small></div><div className="thermal-direction"><TrendIcon size={17}/><span>{stale?'Waiting for readings':condition}</span></div><p>{!stale&&numeric(rate)?fmt(rate,2)+' °C/min':'Rate of change unavailable'}</p></div>
+ <ThermalSpotlight className="weather-hero"><div className="section-heading"><h2>Oil temperature</h2><span className="reading-state"><i/>{stale?'Not current':'Receiving data'}</span></div>
+ <div className="primary-reading"><span>Hot oil · PT100</span><div className="thermal-contours" aria-hidden="true"><i/><i/><i/><i/></div><div className="v2-hero-value weather-number">{fmt(p.hotC,2)}<small>°C</small></div><div className="thermal-direction"><TrendIcon size={17}/><span>{stale?'Waiting for readings':condition}</span></div><p>{!stale&&numeric(rate)?fmt(rate,2)+' °C/min':'Rate of change unavailable'}</p></div>
  <ThermalScale value={p.hotC} stale={stale}/>
  <div className="mini-history"><div><span>Recent hot-oil readings</span><span>{recent.length} samples</span></div><Trace values={hotSeries}/></div>
  <dl className="current-readings"><Measurement label="Cooled oil" value={p.coldC} unit="°C"/><Measurement label="Cooling difference" value={cool} unit="°C" places={3}/><Measurement label="Ambient temperature" value={p.ambientC} unit="°C"/><div className="measurement"><dt>Cooling fan</dt><dd className="fan-readout"><i data-on={fan==='On'}/>{fan}</dd></div></dl>
- </section>
- <section className="weather-circuit"><div className="section-heading"><div><h2>Hydraulic circuit</h2><p>Interactive equipment model</p></div><span className="section-aside">Conceptual geometry</span></div><HydraulicTwin p={p} stale={stale}/></section>
+ </ThermalSpotlight>
+ <section className="weather-circuit"><div className="section-heading"><div><h2>Hydraulic circuit</h2><p>Interactive equipment model</p></div><span className="section-aside">Conceptual model</span></div><HydraulicTwin p={p} stale={stale}/></section>
  <section className="instrument-strip" aria-label="Key oil measurements"><div><span><Droplet size={15}/>Dynamic viscosity</span><Instrument value={p.viscosityMpaS} unit="mPa·s"/></div><div><span><Gauge size={15}/>Differential pressure</span><Instrument value={delta} unit="bar"/></div><div><span><ArrowLeftRight size={15}/>Flow rate</span><Instrument value={p.flowLpm} unit="L/min"/></div><div><span><Activity size={15}/>Water activity</span><Instrument value={p.waterActivity} unit="aw"/></div></section>
  <ThermalChart recent={recent}/>
  <section className="sensor-panel"><div className="section-heading"><div><h2>Measurements</h2><p>Latest received sample</p></div>{stale&&<span className="section-aside">Not current</span>}</div><div className="weather-grid">

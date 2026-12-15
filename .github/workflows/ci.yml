@@ -74,7 +74,12 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/002_device_ingestion.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/device_ingestion.sql
       - name: Build production Dockerfile
-        run: docker build -t afc-ci backend
+        run: |
+          for attempt in 1 2 3; do
+            if docker build -t afc-ci backend; then exit 0; fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep $((attempt * 20))
+          done
       - name: Start private inference service
         run: |
           python3 -m venv /tmp/afc-ml
