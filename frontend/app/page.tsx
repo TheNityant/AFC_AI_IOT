@@ -4,6 +4,8 @@ import {createClient, type Session} from '@supabase/supabase-js';
 import {API,Sample,Payload,fmt,diff,numeric,mergeSamples,readStream} from '../lib/telemetry';
 import Scientific from './scientific';
 import Overview from './overview';
+import Archive from './archive';
+import Readiness from './readiness';
 const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const auth=url&&key?createClient(url,key):null;
@@ -67,6 +69,7 @@ export default function Home(){
  <header><div className="wordmark">AFC <span>intelligence</span></div><div className="status"><i className={stale?'stale':'live'}/>{stale?'STALE / CONNECTING':'STREAM CONNECTED'} <small>{age===null?'':age.toFixed(1)+'s old'}</small>{auth&&<button onClick={()=>auth.auth.signOut()}>Sign out</button>}</div></header>
  <nav aria-label="Dashboard views">{(['overview','scientific','predict'] as const).map(m=><button key={m} className={mode===m?'selected':''} onClick={()=>setMode(m)}>{m==='overview'?'Live overview':m==='scientific'?'Scientific analysis':'Predictive maintenance'}</button>)}</nav>
  <div className="source">{latest?.source==='simulated'?'SIMULATED TELEMETRY · NOT PHYSICAL READINGS':latest?.source==='measured'?'MEASURED SOURCE · calibration not independently verified':'AWAITING TELEMETRY'} {latest&&' / '+latest.deviceId.slice(0,8)}</div>
- {mode==='overview'?<Overview p={p} recent={recent} stale={stale} rate={rate} condition={condition}/>:mode==='scientific'?<Scientific samples={samples}/>:<section className="panel prediction"><h2>Predictive maintenance</h2><p>Historical samples in this session: {samples.length}. Model readiness is not yet established. The Python inference contract deliberately returns an unavailable state until a trained, validated model is registered.</p><button disabled>Generate prediction — model not qualified</button></section>}
+ {mode==='overview'?<Overview p={p} recent={recent} stale={stale} rate={rate} condition={condition}/>:mode==='scientific'?<><Scientific samples={samples}/><Archive key={session?.user.id??'demo'} token={token}/></>:<Readiness key={session?.user.id??'demo'} token={token}/>}
+
  <footer>{stale?'Values may be outdated. ':''}Display precision is not sensor accuracy. Thermal color ranges are illustrative. No actuator control.</footer></main>
 }
