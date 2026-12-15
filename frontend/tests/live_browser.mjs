@@ -1,6 +1,6 @@
 // Actual Next production browser smoke; mock Auth session, actual Java SSE + CI PostgreSQL.
 import {chromium} from 'playwright';
-import {readFileSync} from 'node:fs';
+import {readFileSync,mkdirSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 const token=JSON.parse(readFileSync('/tmp/afc-ci-tokens.json','utf8')).memberEC;
@@ -25,15 +25,16 @@ try{
  await page.getByText('SIMULATED TELEMETRY · NOT PHYSICAL READINGS',{exact:false}).waitFor();
  await page.getByText('STREAM CONNECTED',{exact:false}).waitFor({timeout:10000});
  assert.equal(await page.locator('.weather-metric').count(),6);
- await page.getByRole('heading',{name:'Oil in motion'}).waitFor();
+ await page.getByRole('heading',{name:'Hydraulic circuit'}).waitFor();
  await page.locator('.twin-viewport[data-renderer="ready"],.twin-viewport[data-renderer="fallback"]').waitFor({timeout:20000});
  await page.getByRole('button',{name:'Viscosity branch',exact:true}).click();
  await page.getByText('Capillary measurement',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Hot sensor',exact:true}).click();
- await page.getByRole('button',{name:'Switch to light theme'}).click();
  assert.equal(await page.locator('.shell').getAttribute('data-theme'),'light');
  await page.getByRole('button',{name:'Switch to dark theme'}).click();
  assert.equal(await page.locator('.shell').getAttribute('data-theme'),'dark');
+ await page.getByRole('button',{name:'Switch to light theme'}).click();
+ assert.equal(await page.locator('.shell').getAttribute('data-theme'),'light');
  await page.getByRole('button',{name:'30',exact:true}).click();
  assert.equal(await page.getByRole('button',{name:'30',exact:true}).getAttribute('aria-pressed'),'true');
  await page.getByRole('button',{name:'Ambient',exact:true}).click();
@@ -43,6 +44,8 @@ try{
  await page.keyboard.press('Escape');
  await page.locator('.twin-expanded').waitFor({state:'detached'});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+ mkdirSync('/tmp/afc-visual',{recursive:true});
+ await page.screenshot({path:'/tmp/afc-visual/overview-desktop.png',fullPage:true,animations:'disabled'});
  insert(4,61.25);
  await page.locator('.v2-hero-value').filter({hasText:'61.25'}).waitFor({timeout:15000});
  await page.getByRole('button',{name:'Scientific analysis'}).click();
@@ -54,6 +57,8 @@ try{
  assert.equal(await page.getByRole('button',{name:'Generate prediction — model not qualified'}).isDisabled(),true);
  await page.getByRole('button',{name:'Live overview'}).click();
  await page.setViewportSize({width:390,height:844});
+ await page.locator('.twin-viewport[data-renderer="ready"],.twin-viewport[data-renderer="fallback"]').waitFor({timeout:20000});
+ await page.screenshot({path:'/tmp/afc-visual/overview-mobile.png',fullPage:true,animations:'disabled'});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
  assert.deepEqual(errors,[]);
  console.log('PASS: production Next app, auth gate, seeded test session, database-to-SSE-to-render update, navigation, mobile width');
