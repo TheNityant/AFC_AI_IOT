@@ -28,7 +28,7 @@ try{
  await page.locator('.v2-hero-value').filter({hasText:'61.25'}).waitFor({timeout:15000});
  await page.getByRole('button',{name:'Scientific analysis'}).click();
  await page.getByRole('button',{name:'Load history'}).click();
- await page.getByText('4 archived samples',{exact:false}).waitFor({timeout:15000});
+ await page.getByRole('status').filter({hasText:'4 archived samples'}).waitFor({timeout:15000});
  await page.getByRole('button',{name:'Predictive maintenance'}).click();
  await page.getByRole('button',{name:'Check data readiness'}).click();
  await page.getByText('0 usable measurement pairs / 4 samples examined',{exact:false}).waitFor({timeout:15000});

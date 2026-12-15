@@ -24,6 +24,6 @@ export default function Archive({token}:{token?:string}){
  return <section className="panel" style={{marginTop:16}}><div className="panelHead"><h2>Historical archive</h2><span>Separate from live session</span></div>
  <p>Query stored measurements in pages of up to 500; older pages do not change live readings.</p>
  <label>Time window <select value={hours} onChange={e=>{setHours(e.target.value);setPage(null);}} disabled={busy}><option value="1">Last hour</option><option value="24">Last day</option><option value="168">Last 7 days</option></select></label> <button onClick={()=>void load()} disabled={busy}>{busy?'Loading…':'Load history'}</button> <button disabled={busy||!page?.nextCursor} onClick={()=>void load(true)}>Older page</button>
- {error&&<p role="alert">{error}</p>}{page&&<><p role="status">{page.samples.length} archived samples · {page.storage}{page.nextCursor?' · more records available':' · end of this query'}</p>{page.samples.length>0&&<Scientific samples={[...page.samples].reverse()}/>}</>}
+ {error&&<p role="alert">{error}</p>}{page&&<><p role="status">{page.samples.length} archived samples · {page.storage}{page.nextCursor?' · more records available':' · end of this query'}</p>{page.samples.length>0&&<Scientific archive samples={[...page.samples].reverse()}/>}</>}
  </section>
 }
