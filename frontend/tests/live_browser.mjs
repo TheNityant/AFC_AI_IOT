@@ -31,6 +31,17 @@ try{
  await page.getByText('Capillary measurement',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Hot sensor',exact:true}).click();
  assert.equal(await page.locator('.shell').getAttribute('data-theme'),'light');
+ const colorPreview=page.getByRole('combobox',{name:'Thermal color preview'});
+ await colorPreview.selectOption('cool');
+ assert.equal(await page.locator('.shell').getAttribute('data-appearance'),'cool');
+ await page.getByText('Color preview only',{exact:false}).waitFor();
+ mkdirSync('/tmp/afc-visual',{recursive:true});
+ await page.screenshot({path:'/tmp/afc-visual/overview-cool.png',fullPage:true,animations:'disabled'});
+ await colorPreview.selectOption('warm');
+ assert.equal(await page.locator('.shell').getAttribute('data-appearance'),'warm');
+ await page.screenshot({path:'/tmp/afc-visual/overview-warm.png',fullPage:true,animations:'disabled'});
+ await page.getByRole('button',{name:'Return to live colors'}).click();
+ assert.equal(await page.locator('.shell').getAttribute('data-preview'),'false');
  await page.getByRole('button',{name:'Switch to dark theme'}).click();
  assert.equal(await page.locator('.shell').getAttribute('data-theme'),'dark');
  await page.getByRole('button',{name:'Switch to light theme'}).click();

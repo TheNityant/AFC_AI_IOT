@@ -1,7 +1,7 @@
 'use client';
-import {memo,useMemo,useState} from 'react';
+import {memo,useMemo,useState,type CSSProperties} from 'react';
 import dynamic from 'next/dynamic';
-import {Thermometer,ArrowDownRight,ArrowUpRight,Minus} from 'lucide-react';
+import {Thermometer,ArrowDownRight,ArrowUpRight,Minus,Droplet,Activity,Wind,Gauge,ArrowLeftRight} from 'lucide-react';
 import {type Sample,type Payload,fmt,numeric,diff} from '../lib/telemetry';
 
 const HydraulicTwin=dynamic(()=>import('./hydraulic-twin'),{ssr:false,loading:()=> <div className="twin-loading">Loading 3D viewer…</div>});
@@ -33,16 +33,23 @@ function ThermalChart({recent}:{recent:Sample[]}){
 }
 
 
-function Trace({values}:{values:(number|null|undefined)[]}){
+function Trace({values,label='Recent hot-oil measurements'}:{values:(number|null|undefined)[];label?:string}){
  const valid=values.filter(numeric);
  if(valid.length<2)return <div className="small-trend-empty">Not enough readings</div>;
  const min=Math.min(...valid),max=Math.max(...valid),range=Math.max(max-min,.01);
  const d=values.map((v,i)=>numeric(v)?((i===0||!numeric(values[i-1]))?'M':'L')+(i*300/Math.max(1,values.length-1))+' '+(39-33*(v-min)/range):'').join(' ');
- return <svg className="small-trend" viewBox="0 0 300 44" preserveAspectRatio="none" role="img" aria-label="Recent hot-oil measurements"><path d="M0 22H300" stroke="currentColor" opacity=".12" strokeDasharray="3 5"/><path d={d} stroke="var(--thermal-accent)" strokeWidth="1.8" fill="none" vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+ return <svg className="small-trend" viewBox="0 0 300 44" preserveAspectRatio="none" role="img" aria-label={label}><path d="M0 22H300" stroke="currentColor" opacity=".12" strokeDasharray="3 5"/><path d={d} stroke="var(--thermal-accent)" strokeWidth="1.8" fill="none" vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round"/></svg>;
 }
 function Measurement({label,value,unit,places=2}:{label:string;value:unknown;unit:string;places?:number}){
  return <div className="measurement"><dt>{label}</dt><dd>{fmt(value,places)} <small>{unit}</small></dd></div>;
 }
+function ThermalScale({value,stale}:{value:unknown;stale:boolean}){
+ const valid=!stale&&numeric(value);
+ const marker=valid?Math.max(0,Math.min(100,((value as number)-20)/65*100)):0;
+ return <div className="thermal-scale"><div className="scale-caption"><span>Temperature color scale</span><span>{valid?'Current reading':'No current reading'}</span></div><div className="scale-track" role="img" aria-label="Illustrative temperature color scale from 20 to 85 degrees Celsius">{valid&&<i style={{left:marker+'%'}}/>}</div><div className="scale-ticks"><span>20°</span><span>40°</span><span>60°</span><span>85°</span></div></div>;
+}
+function Instrument({value,unit,places=4}:{value:unknown;unit:string;places?:number}){return <div className="instrument-value">{fmt(value,places)} <small>{unit}</small></div>}
+
 function Overview({p,recent,stale,rate,condition}:{p:Payload;recent:Sample[];stale:boolean;rate:number|null;condition:string}){
  const cooling=!stale&&numeric(rate)&&rate<-.1,heating=!stale&&numeric(rate)&&rate>.1;
  const thermal=stale?'unknown':cooling?'cooling':heating?'heating':'steady';
@@ -51,22 +58,24 @@ function Overview({p,recent,stale,rate,condition}:{p:Payload;recent:Sample[];sta
  const hotSeries=recent.map(s=>s.payload.hotC);
  const TrendIcon=cooling?ArrowDownRight:heating?ArrowUpRight:Minus;
  return <div className="weather-overview" data-thermal={thermal}>
- <section className="weather-circuit"><div className="section-heading"><div><h2>Hydraulic circuit</h2><p>Interactive equipment model</p></div><span className="section-aside">Conceptual geometry</span></div><HydraulicTwin p={p} stale={stale}/></section>
- <section className="weather-hero"><div className="section-heading"><h2>Current conditions</h2><span className="reading-state"><i/>{stale?'Not current':'Receiving data'}</span></div>
- <div className="primary-reading"><span>Hot oil temperature</span><div className="v2-hero-value weather-number">{fmt(p.hotC,2)}<small>°C</small></div><div className="thermal-direction"><TrendIcon size={16}/><span>{stale?'Waiting for readings':condition}</span></div><p>{!stale&&numeric(rate)?fmt(rate,2)+' °C/min':'Rate of change unavailable'}</p></div>
+ <section className="weather-hero"><div className="section-heading"><h2>Oil temperature</h2><span className="reading-state"><i/>{stale?'Not current':'Receiving data'}</span></div>
+ <div className="primary-reading"><span>Hot oil · PT100</span><div className="v2-hero-value weather-number">{fmt(p.hotC,2)}<small>°C</small></div><div className="thermal-direction"><TrendIcon size={17}/><span>{stale?'Waiting for readings':condition}</span></div><p>{!stale&&numeric(rate)?fmt(rate,2)+' °C/min':'Rate of change unavailable'}</p></div>
+ <ThermalScale value={p.hotC} stale={stale}/>
  <div className="mini-history"><div><span>Recent hot-oil readings</span><span>{recent.length} samples</span></div><Trace values={hotSeries}/></div>
- <dl className="current-readings"><Measurement label="Cooled oil" value={p.coldC} unit="°C"/><Measurement label="Cooling difference" value={cool} unit="°C" places={3}/><Measurement label="Ambient temperature" value={p.ambientC} unit="°C"/><Measurement label="Flow rate" value={p.flowLpm} unit="L/min" places={4}/><div className="measurement"><dt>Cooling fan</dt><dd className="fan-readout"><i data-on={fan==='On'}/>{fan}</dd></div></dl>
+ <dl className="current-readings"><Measurement label="Cooled oil" value={p.coldC} unit="°C"/><Measurement label="Cooling difference" value={cool} unit="°C" places={3}/><Measurement label="Ambient temperature" value={p.ambientC} unit="°C"/><div className="measurement"><dt>Cooling fan</dt><dd className="fan-readout"><i data-on={fan==='On'}/>{fan}</dd></div></dl>
  </section>
+ <section className="weather-circuit"><div className="section-heading"><div><h2>Hydraulic circuit</h2><p>Interactive equipment model</p></div><span className="section-aside">Conceptual geometry</span></div><HydraulicTwin p={p} stale={stale}/></section>
+ <section className="instrument-strip" aria-label="Key oil measurements"><div><span><Droplet size={15}/>Dynamic viscosity</span><Instrument value={p.viscosityMpaS} unit="mPa·s"/></div><div><span><Gauge size={15}/>Differential pressure</span><Instrument value={delta} unit="bar"/></div><div><span><ArrowLeftRight size={15}/>Flow rate</span><Instrument value={p.flowLpm} unit="L/min"/></div><div><span><Activity size={15}/>Water activity</span><Instrument value={p.waterActivity} unit="aw"/></div></section>
  <ThermalChart recent={recent}/>
  <section className="sensor-panel"><div className="section-heading"><div><h2>Measurements</h2><p>Latest received sample</p></div>{stale&&<span className="section-aside">Not current</span>}</div><div className="weather-grid">
  <article className="weather-metric"><h3>Temperature</h3><dl><Measurement label="Hot oil" value={p.hotC} unit="°C"/><Measurement label="Cooled oil" value={p.coldC} unit="°C"/><Measurement label="Capillary" value={p.viscosityC} unit="°C"/><Measurement label="Ambient" value={p.ambientC} unit="°C"/></dl></article>
- <article className="weather-metric"><h3>Dynamic viscosity</h3><dl><Measurement label="Reported viscosity" value={p.viscosityMpaS} unit="mPa·s" places={4}/></dl></article>
+ <article className="weather-metric"><h3>Dynamic viscosity</h3><dl><Measurement label="Reported viscosity" value={p.viscosityMpaS} unit="mPa·s" places={4}/></dl><div className="metric-history"><Trace label="Recent viscosity measurements" values={recent.map(s=>s.payload.viscosityMpaS)}/></div></article>
  <article className="weather-metric"><h3>Pressure</h3><dl><Measurement label="Upstream (P1)" value={p.p1Bar} unit="bar" places={4}/><Measurement label="Downstream (P2)" value={p.p2Bar} unit="bar" places={4}/><Measurement label="Difference (ΔP)" value={delta} unit="bar" places={4}/></dl></article>
- <article className="weather-metric"><h3>Water activity</h3><dl><Measurement label="Water activity" value={p.waterActivity} unit="aw" places={4}/></dl></article>
- <article className="weather-metric"><h3>Flow</h3><dl><Measurement label="Volumetric flow" value={p.flowLpm} unit="L/min" places={4}/></dl></article>
+ <article className="weather-metric"><h3>Water activity</h3><dl><Measurement label="Water activity" value={p.waterActivity} unit="aw" places={4}/></dl><div className="activity-track" role="img" aria-label={numeric(p.waterActivity)&&p.waterActivity>=0&&p.waterActivity<=1?'Reported water activity on a 0–1 scale':'Water activity scale unavailable'}>{numeric(p.waterActivity)&&p.waterActivity>=0&&p.waterActivity<=1&&<i style={{width:(p.waterActivity*100)+'%'}}/>}</div><div className="scale-ticks"><span>0</span><span>1</span></div></article>
+ <article className="weather-metric"><h3>Flow</h3><dl><Measurement label="Volumetric flow" value={p.flowLpm} unit="L/min" places={4}/></dl><div className="metric-history"><Trace label="Recent flow measurements" values={recent.map(s=>s.payload.flowLpm)}/></div></article>
  <article className="weather-metric"><h3>Cooling</h3><dl><Measurement label="Hot − cold (ΔT)" value={cool} unit="°C" places={3}/><div className="measurement"><dt>Fan state</dt><dd>{fan}</dd></div></dl></article>
  </div></section>
- <p className="weather-note">A dash indicates missing data. Last-known readings remain visible when the stream is stale. Thermal accents describe the temperature trend, not an equipment alarm.</p>
+ <p className="weather-note">A dash indicates missing data. Last-known readings remain visible when the stream is stale. Background colors represent illustrative temperature bands; they are not equipment alarm thresholds.</p>
  </div>
 }
 export default memo(Overview);
