@@ -30,13 +30,13 @@ export default function HydraulicTwin({p,stale}:Props){
  useEffect(()=>{running.current=!paused;dirty.current=true},[paused]);
  useEffect(()=>{
   const host=mount.current;if(!host)return;let renderer:T.WebGLRenderer;
-  try{renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'low-power'});}catch{setStatus('fallback');return;}
-  const scene=new T.Scene();scene.background=new T.Color('#20252a');scene.fog=new T.Fog('#20252a',24,44);
+  try{renderer=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'low-power'});}catch{setStatus('fallback');return;}
+  const scene=new T.Scene();renderer.setClearColor(0x000000,0);
   const camera=new T.PerspectiveCamera(39,1,.1,60);
-  const initial=new T.Vector3(10,8.4,12);camera.position.copy(initial);
+  const initial=new T.Vector3(10,9.2,12);camera.position.copy(initial);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,window.matchMedia('(pointer: coarse)').matches?1.25:1.5));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.2;
   host.appendChild(renderer.domElement);renderer.domElement.setAttribute('aria-label','Interactive conceptual 3D hydraulic circuit');renderer.domElement.setAttribute('role','img');
-  const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,.6,0);controls.enableDamping=true;controls.enablePan=false;controls.minDistance=7;controls.maxDistance=24;controls.maxPolarAngle=Math.PI*.48;controls.update();const onChange=()=>{dirty.current=true};controls.addEventListener('change',onChange);
+  const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,.6,0);controls.enableDamping=true;controls.enablePan=false;controls.minDistance=7;controls.maxDistance=32;controls.maxPolarAngle=Math.PI*.48;controls.update();const onChange=()=>{dirty.current=true};controls.addEventListener('change',onChange);
   scene.add(new T.HemisphereLight('#d9ecff','#253142',2.6));const key=new T.DirectionalLight('#f5e7d6',3);key.position.set(4,8,5);scene.add(key);const fill=new T.DirectionalLight('#76c5ff',1.7);fill.position.set(-5,4,-6);scene.add(fill);
   const model=new T.Group();scene.add(model);
   const mat=(color:string,metalness=.28,roughness=.38)=>new T.MeshStandardMaterial({color,metalness,roughness});
@@ -52,7 +52,7 @@ export default function HydraulicTwin({p,stale}:Props){
   box(10.6,.24,6.6,black,0,-.2,0);box(10.3,.09,6.3,dark,0,-.04,0);const grid=new T.GridHelper(10,20,'#425769','#263c4e');grid.position.y=.015;grid.scale.z=.6;scene.add(grid);
   for(const x of [-4.8,4.8])for(const z of [-2.6,2.6])cyl(.14,.08,steel,x,.055,z);
   for(const z of [-2.75,2.75])box(9.9,.10,.09,steel,0,.045,z);
-  const floor=new T.Mesh(new T.PlaneGeometry(50,50),new T.MeshStandardMaterial({color:'#1b2024',roughness:.92}));floor.rotation.x=-Math.PI/2;floor.position.y=-.36;scene.add(floor);
+  // No opaque floor: the model shares the thermal stage's actual background.
   // Reservoir with lid, filler and a symbolic sight window (not an oil level reading).
   box(2.35,1.05,1.65,body,-3.45,.56,1.6,model,'Reservoir');box(2.5,.14,1.78,steel,-3.45,1.14,1.6,model,'Reservoir');cyl(.23,.18,gold,-3.9,1.3,1.6,model,'Reservoir');box(.14,.65,.035,coolMat,-2.7,.55,2.44,model,'Reservoir');
   for(const x of [-4.46,-2.44])for(const z of [.87,2.33])cyl(.07,.06,dark,x,1.24,z,model,'Reservoir');
@@ -91,7 +91,15 @@ export default function HydraulicTwin({p,stale}:Props){
   const onDown=(e:PointerEvent)=>{down=[e.clientX,e.clientY]};
   const onUp=(e:PointerEvent)=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5){down=null;return}down=null;const b=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1);ray.setFromCamera(pointer,camera);const hit=ray.intersectObjects(pickable,false)[0];if(hit)setSelected(hit.object.userData.part as Part)};
   renderer.domElement.addEventListener('pointerdown',onDown);renderer.domElement.addEventListener('pointerup',onUp);
-  const resize=()=>{const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=camera.aspect<1.25?Math.min(64,39*1.25/camera.aspect):39;camera.updateProjectionMatrix();dirty.current=true};
+  const center=new T.Vector3(0,.75,0);
+  const direction=initial.clone().sub(center).normalize(),right=new T.Vector3().crossVectors(new T.Vector3(0,1,0),direction).normalize(),up=new T.Vector3().crossVectors(direction,right).normalize();
+  const corner=new T.Vector3();
+  function fit(){const ty=Math.tan(T.MathUtils.degToRad(camera.fov/2)),tx=ty*camera.aspect;let distance=0;
+   for(const x of [-5.35,5.35])for(const y of [-.35,2.25])for(const z of [-3.35,3.35]){corner.set(x,y,z).sub(center);distance=Math.max(distance,corner.dot(direction)+1.12*Math.max(Math.abs(corner.dot(right))/tx,Math.abs(corner.dot(up))/ty));}
+   camera.position.copy(center).addScaledVector(direction,Math.max(8,distance));controls.target.copy(center);controls.update();camera.updateMatrixWorld();dirty.current=true;
+  }
+  let prevW=0,prevH=0;
+  const resize=()=>{const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);if(w===prevW&&h===prevH)return;prevW=w;prevH=h;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=camera.aspect<1.3?Math.min(57,42*1.3/camera.aspect):42;camera.updateProjectionMatrix();fit();renderer.render(scene,camera);renderer.domElement.dataset.frame='ready';dirty.current=true};
   const ro=new ResizeObserver(resize);ro.observe(host);resize();
   let visible=true;const io=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;dirty.current=true},{rootMargin:'30px'});io.observe(host);
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -113,9 +121,9 @@ export default function HydraulicTwin({p,stale}:Props){
    (hotNode.material as T.MeshStandardMaterial).emissiveIntensity=hotValid?.6:0;
    selectionRing.position.set(...locations[selectedRef.current]);selectionRing.position.y+=.7;
    camera.updateMatrixWorld();const layer=labelLayer.current;if(layer){for(let i=0;i<parts.length;i++){const el=layer.children[i] as HTMLElement|undefined;if(!el)continue;projected.copy(anchorVectors[i]).project(camera);el.style.left=((projected.x+1)*50)+'%';el.style.top=((1-projected.y)*50)+'%';el.style.visibility=projected.z<1&&Math.abs(projected.x)<.96&&Math.abs(projected.y)<.92?'visible':'hidden';}}
-   dirty.current=false;renderer.render(scene,camera);
+   dirty.current=false;renderer.render(scene,camera);renderer.domElement.dataset.frame='ready';
   }
-  api.current={reset:()=>{camera.position.copy(initial);controls.target.set(0,.6,0);controls.update()},top:()=>{camera.position.set(0,15,.01);controls.target.set(0,.4,0);controls.update()},focus:(part)=>{const target=new T.Vector3(...locations[part]);const offset=camera.position.clone().sub(controls.target);controls.target.copy(target);camera.position.copy(target).add(offset);controls.update()}};
+  api.current={reset:()=>fit(),top:()=>{camera.position.set(0,15,.01);controls.target.set(0,.4,0);controls.update()},focus:()=>{dirty.current=true}};
   const lost=(event:Event)=>{event.preventDefault();dead=true;cancelAnimationFrame(frame);setStatus('fallback')};renderer.domElement.addEventListener('webglcontextlost',lost);
   setStatus('ready');frame=requestAnimationFrame(draw);
   return()=>{dead=true;cancelAnimationFrame(frame);api.current=null;ro.disconnect();io.disconnect();controls.removeEventListener('change',onChange);controls.dispose();renderer.domElement.removeEventListener('pointerdown',onDown);renderer.domElement.removeEventListener('pointerup',onUp);renderer.domElement.removeEventListener('webglcontextlost',lost);const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>();scene.traverse(o=>{if(o instanceof T.Mesh||o instanceof T.LineSegments){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m)}});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());renderer.dispose();renderer.domElement.remove();};
@@ -123,5 +131,5 @@ export default function HydraulicTwin({p,stale}:Props){
  const [title,detail]=description(selected,p,stale);
  return <div className={'twin '+(expanded?'twin-expanded':'')}><div className="twin-toolbar"><span><Box size={15}/> 3D view</span><div><button aria-label={labels?'Hide other equipment labels':'Show all equipment labels'} onClick={()=>setLabels(v=>!v)}>{labels?<Eye size={16}/>:<EyeOff size={16}/>}</button><button aria-label={expanded?'Exit expanded view':'Expand 3D view'} onClick={()=>setExpanded(v=>!v)}>{expanded?<Minimize2 size={16}/>:<Maximize2 size={16}/>}</button><button aria-label={paused?'Resume visualization':'Pause visualization'} onClick={()=>setPaused(v=>!v)} disabled={status!=='ready'}>{paused?<Play size={16}/>:<Pause size={16}/>}</button><button aria-label="Top view" onClick={()=>api.current?.top()} disabled={status!=='ready'}><Scan size={16}/></button><button aria-label="Reset camera" onClick={()=>api.current?.reset()} disabled={status!=='ready'}><RotateCcw size={16}/></button></div></div>
  <div className="twin-viewport" data-renderer={status} data-touch-active={touchActive||expanded}><div ref={mount} className="twin-canvas" style={{visibility:status==='ready'?'visible':'hidden'}}/>{status!=='ready'&&<div className="twin-fallback"><Box size={36}/><strong>{status==='loading'?'Preparing 3D system':'3D unavailable on this device'}</strong><span>Live component readings remain available below.</span></div>}<div className="twin-labels" data-all={labels} ref={labelLayer} style={{display:status==='ready'?'block':'none'}}>{parts.map(part=><span key={part} className={selected===part?'chosen':''}>{part}</span>)}</div><div className="twin-legend"><span><i/> Hot line</span><span><i/> Return line</span><span><i/> Sampling</span></div><div className="twin-hint"><Move3D size={14}/> Drag to orbit · scroll or pinch to zoom</div>{status==='ready'&&<button className="twin-touch" aria-pressed={touchActive||expanded} onClick={()=>{if(expanded){setExpanded(false);setTouchActive(false)}else setTouchActive(v=>!v)}}>{touchActive||expanded?'Done inspecting':'Explore in 3D'}</button>}</div>
- <div className="twin-parts" aria-label="Inspect hydraulic components">{parts.map(part=><button key={part} aria-pressed={selected===part} onClick={()=>{setSelected(part);api.current?.focus(part)}}>{part}</button>)}</div><div className="twin-inspector" aria-live="off"><strong>{title}</strong><span>{detail}{stale?' · last-known / unavailable':''}</span></div><p className="twin-disclaimer">Illustrative motion, not a hydraulic simulation. Valve position, oil level and fan RPM are not measured.</p></div>
+ <div className="twin-parts" aria-label="Inspect hydraulic components">{parts.map(part=><button key={part} aria-pressed={selected===part} onClick={()=>{setSelected(part);api.current?.focus(part)}}>{part}</button>)}</div><div className="twin-inspector" aria-live="off"><strong>{title}</strong><span>{detail}{stale?' · last-known / unavailable':''}</span></div><p className="twin-disclaimer">Conceptual geometry and motion. No measured oil level, valve position or fan RPM.</p></div>
 }

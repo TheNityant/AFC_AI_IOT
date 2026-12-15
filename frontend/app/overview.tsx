@@ -56,16 +56,16 @@ function Overview({p,recent,stale,rate,condition}:{p:Payload;recent:Sample[];sta
  const thermal=stale?'unknown':cooling?'cooling':heating?'heating':'steady';
  const delta=diff(p.p1Bar,p.p2Bar),cool=diff(p.hotC,p.coldC);
  const fan=stale?'Unavailable':p.fanOn===true?'On':p.fanOn===false?'Off':'Unavailable';
- const hotSeries=recent.map(s=>s.payload.hotC);
  const TrendIcon=cooling?ArrowDownRight:heating?ArrowUpRight:Minus;
  return <div className="weather-overview" data-thermal={thermal}>
- <ThermalSpotlight className="weather-hero"><div className="section-heading"><h2>Oil temperature</h2><span className="reading-state"><i/>{stale?'Not current':'Receiving data'}</span></div>
- <div className="primary-reading"><span>Hot oil · PT100</span><div className="thermal-contours" aria-hidden="true"><i/><i/><i/><i/></div><div className="v2-hero-value weather-number">{fmt(p.hotC,2)}<small>°C</small></div><div className="thermal-direction"><TrendIcon size={17}/><span>{stale?'Waiting for readings':condition}</span></div><p>{!stale&&numeric(rate)?fmt(rate,2)+' °C/min':'Rate of change unavailable'}</p></div>
+ <section className="thermal-stage" aria-label="Live thermal and hydraulic system">
+ <ThermalSpotlight className="weather-hero"><div className="section-heading"><h2>Oil temperature</h2><span className="reading-state"><i/>{stale?'Not current':'Live'}</span></div>
+ <div className="primary-reading"><span>Hot oil · PT100</span><div className="v2-hero-value weather-number">{fmt(p.hotC,2)}<small>°C</small></div><div className="thermal-direction"><TrendIcon size={17}/><span>{stale?'Waiting for readings':condition}</span></div><p>{!stale&&numeric(rate)?fmt(rate,2)+' °C/min':'Rate of change unavailable'}</p></div>
  <ThermalScale value={p.hotC} stale={stale}/>
- <div className="mini-history"><div><span>Recent hot-oil readings</span><span>{recent.length} samples</span></div><Trace values={hotSeries}/></div>
  <dl className="current-readings"><Measurement label="Cooled oil" value={p.coldC} unit="°C"/><Measurement label="Cooling difference" value={cool} unit="°C" places={3}/><Measurement label="Ambient temperature" value={p.ambientC} unit="°C"/><div className="measurement"><dt>Cooling fan</dt><dd className="fan-readout"><i data-on={fan==='On'}/>{fan}</dd></div></dl>
  </ThermalSpotlight>
- <section className="weather-circuit"><div className="section-heading"><div><h2>Hydraulic circuit</h2><p>Interactive equipment model</p></div><span className="section-aside">Conceptual model</span></div><HydraulicTwin p={p} stale={stale}/></section>
+ <section className="weather-circuit"><div className="section-heading"><div><h2>Hydraulic circuit</h2><p>Inspect the circulating system</p></div><span className="section-aside">Conceptual model</span></div><HydraulicTwin p={p} stale={stale}/></section>
+ </section>
  <section className="instrument-strip" aria-label="Key oil measurements"><div><span><Droplet size={15}/>Dynamic viscosity</span><Instrument value={p.viscosityMpaS} unit="mPa·s"/></div><div><span><Gauge size={15}/>Differential pressure</span><Instrument value={delta} unit="bar"/></div><div><span><ArrowLeftRight size={15}/>Flow rate</span><Instrument value={p.flowLpm} unit="L/min"/></div><div><span><Activity size={15}/>Water activity</span><Instrument value={p.waterActivity} unit="aw"/></div></section>
  <ThermalChart recent={recent}/>
  <section className="sensor-panel"><div className="section-heading"><div><h2>Measurements</h2><p>Latest received sample</p></div>{stale&&<span className="section-aside">Not current</span>}</div><div className="weather-grid">

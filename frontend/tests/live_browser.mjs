@@ -30,6 +30,7 @@ try{
  await page.getByRole('button',{name:'Viscosity branch',exact:true}).click();
  await page.getByText('Capillary measurement',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Hot sensor',exact:true}).click();
+ if(await page.locator('.twin-viewport').getAttribute('data-renderer')==='ready') await page.getByRole('button',{name:'Reset camera'}).click();
  assert.equal(await page.locator('.shell').getAttribute('data-theme'),'light');
  const colorPreview=page.getByRole('combobox',{name:'Thermal color preview'});
  await colorPreview.selectOption('cool');
@@ -69,6 +70,10 @@ try{
  await page.getByRole('button',{name:'Live overview'}).click();
  await page.setViewportSize({width:390,height:844});
  await page.locator('.twin-viewport[data-renderer="ready"],.twin-viewport[data-renderer="fallback"]').waitFor({timeout:20000});
+ await page.locator('.twin-viewport').scrollIntoViewIfNeeded();
+ if(await page.locator('.twin-viewport').getAttribute('data-renderer')==='ready') await page.locator('.twin-canvas canvas[data-frame="ready"]').waitFor();
+ await page.locator('.twin-viewport').screenshot({path:'/tmp/afc-visual/mobile-model.png'});
+ await page.evaluate(()=>window.scrollTo(0,0));
  await page.screenshot({path:'/tmp/afc-visual/overview-mobile.png',fullPage:true,animations:'disabled'});
  for(const width of [360,390,430,768,1024,1366]){
   await page.setViewportSize({width,height:width<500?844:900});
