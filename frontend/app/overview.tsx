@@ -16,7 +16,7 @@ function Value({v,unit,places=2}:{v:unknown,unit:string,places?:number}){return 
 type Kind='temperature'|'viscosity'|'pressure'|'water'|'flow'|'cooling';
 function Glyph({kind}:{kind:Kind}){const Icon={temperature:Thermometer,viscosity:Droplet,pressure:Gauge,water:Waves,flow:ArrowLeftRight,cooling:Fan}[kind];return <Icon size={23} strokeWidth={1.7} aria-hidden="true"/>}
 function Metric({kind,title,children}:{kind:Kind,title:string,children:React.ReactNode}){
- const reduce=useReducedMotion();return <motion.article initial={reduce?false:{opacity:0,y:8}} animate={{opacity:1,y:0}} transition={{duration:reduce?0:.32}} className={'weather-metric weather-'+kind}><div className="weather-card-title"><span className="weather-icon"><Glyph kind={kind}/></span><h3>{title}</h3></div>{children}</article>
+ const reduce=useReducedMotion();return <motion.article initial={reduce?false:{opacity:0,y:8}} animate={{opacity:1,y:0}} transition={{duration:reduce?0:.32}} className={'weather-metric weather-'+kind}><div className="weather-card-title"><span className="weather-icon"><Glyph kind={kind}/></span><h3>{title}</h3></div>{children}</motion.article>
 }
 function PressureArt({a,b}:{a:unknown,b:unknown}){
  const values=[a,b];return <div className="weather-pressure-art">{values.map((v,i)=><div key={i}><div className="weather-pressure-track"><i style={{width:numeric(v)?Math.min(100,Math.max(0,v/2*100))+'%':'0%'}}/></div><div className="weather-pressure-label"><span>{i===0?'Upstream · P1':'Downstream · P2'}</span><b>{fmt(v,4)} bar</b></div></div>)}</div>
