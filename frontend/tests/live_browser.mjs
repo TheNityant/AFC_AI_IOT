@@ -24,6 +24,9 @@ try{
  await page.locator('.v2-hero-value').filter({hasText:'60.01'}).waitFor({timeout:20000});
  await page.getByText('SIMULATED TELEMETRY · NOT PHYSICAL READINGS',{exact:false}).waitFor();
  await page.getByText('STREAM CONNECTED',{exact:false}).waitFor({timeout:10000});
+ assert.equal(await page.locator('.weather-metric').count(),6);
+ await page.getByRole('heading',{name:'Oil in motion'}).waitFor();
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
  insert(4,61.25);
  await page.locator('.v2-hero-value').filter({hasText:'61.25'}).waitFor({timeout:15000});
  await page.getByRole('button',{name:'Scientific analysis'}).click();
