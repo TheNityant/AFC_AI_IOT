@@ -322,3 +322,43 @@ h1,h2,h3,p,dl,dd{margin:0}p{line-height:1.5}svg{flex-shrink:0}
 .cooling-fan.is-running svg{animation:afcMeterFanSpin 3s linear infinite}
 @media(max-width:700px){.meter-temperature{grid-row:1}.meter-viscosity{grid-column:1;grid-row:2}.meter-flow{grid-column:2;grid-row:2}.meter-pressure{grid-row:3}.meter-water{grid-column:1/-1;grid-row:4}.meter-cooling{grid-row:5}.meter-water .water-display{width:180px}.meter-water .water-display svg{height:110px}.meter-water .water-center{inset:31px 0 15px}}
 @media(prefers-reduced-motion:reduce){.cooling-fan.is-running svg{animation:none}}
+
+/* V11 dashboard shell: independent navigation, full-width content on touch devices. */
+.shell{--sidebar-width:216px;display:grid;grid-template-columns:var(--sidebar-width) minmax(0,1fr);align-items:start;gap:0;padding:0;min-height:100dvh}
+.shell[data-nav-compact=true]{--sidebar-width:76px}
+.dashboard-workspace{min-width:0;width:100%;max-width:1530px;padding:0 clamp(18px,2.3vw,34px) 28px;margin:0 auto}
+.dashboard-sidebar{position:sticky;top:0;height:100dvh;display:flex;flex-direction:column;gap:16px;padding:18px 12px;background:var(--paper);border-right:1px solid var(--line);overflow:auto;z-index:20}
+.sidebar-top{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 3px 14px;border-bottom:1px solid var(--line)}
+.sidebar-title{display:flex;align-items:center;gap:9px;font-size:15px;font-weight:650;letter-spacing:-.3px;color:var(--ink)}
+.sidebar-title svg{color:var(--accent);flex:none}
+.sidebar-collapse,.drawer-close{display:grid;place-items:center;width:33px;height:33px;padding:0;flex:none;border-radius:8px;border-color:transparent;background:transparent;color:var(--muted)}
+.sidebar-label{font-size:11px;color:var(--muted);font-weight:600;padding:0 10px}
+.dashboard-links{display:grid;gap:5px;min-width:0}
+.dashboard-links button{position:relative;isolation:isolate;display:flex;align-items:center;gap:10px;min-height:59px;text-align:left;padding:10px 9px;border:0;background:transparent;color:var(--muted);border-radius:10px;width:100%;min-width:0}
+.dashboard-links button.selected{color:var(--accent)}.dashboard-links button:hover{background:var(--subtle)}
+.sidebar-indicator{position:absolute;inset:0;z-index:-1;border-radius:10px;background:color-mix(in srgb,var(--accent) 8%,var(--paper));border:1px solid color-mix(in srgb,var(--accent) 15%,var(--line))}
+.sidebar-link-text{display:grid;gap:4px;min-width:0}.sidebar-link-text strong{font-size:12px;font-weight:650;line-height:1.25;color:inherit}.sidebar-link-text small{font-size:10px;font-weight:400;color:var(--muted);line-height:1.3}
+.sidebar-footer{display:flex;align-items:center;gap:7px;margin-top:auto;padding:12px 8px 2px;border-top:1px solid var(--line);font-size:10px;color:var(--muted)}
+.shell[data-nav-compact=true] .dashboard-sidebar{padding:14px 9px}
+.shell[data-nav-compact=true] .dashboard-sidebar .sidebar-title,.shell[data-nav-compact=true] .dashboard-sidebar .sidebar-label,.shell[data-nav-compact=true] .dashboard-sidebar .sidebar-link-text,.shell[data-nav-compact=true] .dashboard-sidebar .sidebar-footer span{display:none}
+.shell[data-nav-compact=true] .dashboard-sidebar .sidebar-top,.shell[data-nav-compact=true] .dashboard-sidebar .sidebar-footer{justify-content:center}
+.shell[data-nav-compact=true] .dashboard-sidebar .dashboard-links button{justify-content:center;padding:10px;min-height:51px}
+.header-leading{display:flex;align-items:center;gap:10px;min-width:0}.mobile-menu-button{display:none}
+.dashboard-drawer{--drawer-width:min(320px,calc(100vw - 44px));position:fixed;inset:0 auto 0 0;margin:0;width:var(--drawer-width);max-width:none;height:100dvh;max-height:none;padding:18px 14px calc(18px + env(safe-area-inset-bottom,0px));border:0;border-right:1px solid var(--line);background:var(--paper);color:var(--ink);overflow:auto}
+.dashboard-drawer[open]{display:flex;flex-direction:column;gap:18px;box-shadow:10px 0 40px #0002}
+.dashboard-drawer::backdrop{background:#101c2a80}.dashboard-drawer .drawer-close{width:44px;height:44px}
+.dashboard-drawer .dashboard-links button{min-height:64px;padding:12px}.dashboard-drawer .sidebar-link-text strong{font-size:14px}.dashboard-drawer .sidebar-link-text small{font-size:12px}
+.dashboard-workspace .app-header{min-height:68px}.dashboard-workspace .workspace-heading{padding:20px 0 15px}
+.dashboard-workspace .measurement-grid{gap:12px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.dashboard-workspace .measurement-grid .instrument-card{padding:17px;gap:12px;border-radius:17px;--meter-bg:color-mix(in srgb,var(--meter-color) 3%,var(--paper))}
+.dashboard-workspace .meter-reading>span{font-size:clamp(29px,2.7vw,43px)}
+.dashboard-workspace .meter-heading h3{font-size:14px}.dashboard-workspace .meter-heading p{font-size:11px}
+.dashboard-workspace .meter-footnote{font-size:11px}.dashboard-workspace .meter-chart-heading{font-size:11px}
+.dashboard-workspace .temp-channel>strong{font-size:clamp(13px,1.3vw,18px)}
+.dashboard-workspace .weather-trend{margin-top:0}
+@media(max-width:1260px) and (min-width:901px){.shell{--sidebar-width:194px}.shell[data-nav-compact=true]{--sidebar-width:76px}.dashboard-workspace{padding-left:18px;padding-right:18px}.dashboard-workspace .measurement-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-workspace .thermal-stage{grid-template-columns:minmax(0,.92fr) minmax(0,1.15fr)}.dashboard-workspace .thermal-stage .weather-number{font-size:clamp(47px,5.3vw,74px)}.dashboard-workspace .thermal-stage .weather-hero,.dashboard-workspace .thermal-stage .weather-circuit{padding:15px}.dashboard-workspace .thermal-stage .twin-toolbar button{width:30px}.dashboard-workspace .thermal-stage .twin-toolbar>div{gap:3px}.dashboard-workspace .thermal-stage .current-readings .measurement dd{font-size:16px}}
+@media(max-width:1080px) and (min-width:901px){.dashboard-workspace .thermal-stage{grid-template-columns:1fr}.dashboard-workspace .thermal-stage .weather-hero{border-right:0;border-bottom:1px solid var(--stage-line)}.dashboard-workspace .thermal-stage .weather-number{font-size:70px}.dashboard-workspace .thermal-stage .current-readings{grid-template-columns:repeat(4,minmax(0,1fr))}.dashboard-workspace .thermal-stage .current-readings .measurement:nth-child(n+3){border:0}.dashboard-workspace .thermal-stage .twin-viewport{height:320px}}
+@media(max-width:900px){.shell,.shell[data-nav-compact=true]{display:block;padding:0;min-height:100dvh}.dashboard-sidebar{display:none}.dashboard-workspace{padding:0 16px calc(20px + env(safe-area-inset-bottom,0px))}.mobile-menu-button{display:grid;place-items:center;width:44px;height:44px;flex:none;padding:0;background:var(--paper);border-color:var(--line);border-radius:10px;color:var(--ink)}.dashboard-workspace .measurement-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-workspace .app-header{min-height:66px}.dashboard-workspace .workspace-heading{padding:16px 0 13px}}
+@media(max-width:700px){.dashboard-workspace{padding-left:12px;padding-right:12px}.header-leading{gap:6px}.mobile-menu-button{width:44px;height:44px}.header-leading .brand-symbol{display:none}.header-leading .wordmark{font-size:19px}.header-leading .brand-sub{font-size:10px}.header-actions{gap:4px}.dashboard-workspace .measurement-grid{gap:9px}.dashboard-workspace .measurement-grid .instrument-card{padding:13px;gap:10px;border-radius:15px}.dashboard-workspace .meter-heading h3{font-size:13px}.dashboard-workspace .meter-heading p{font-size:10px}.dashboard-workspace .meter-reading>span{font-size:clamp(25px,7vw,36px)}.dashboard-workspace .meter-pressure .meter-reading>span,.dashboard-workspace .meter-cooling .meter-reading>span{font-size:36px}.dashboard-workspace .temp-channel>strong{font-size:16px}.dashboard-workspace .meter-chart-heading{font-size:10px}.dashboard-workspace .meter-footnote{font-size:10px}.dashboard-workspace .meter-water .water-display{margin-top:0}.dashboard-workspace .meter-water .meter-footnote{margin-top:0}}
+@media(max-width:370px){.dashboard-workspace{padding-left:9px;padding-right:9px}.header-leading .wordmark{font-size:17px}.header-leading .brand-sub{font-size:9px}.dashboard-workspace .measurement-grid .instrument-card{padding:11px}.dashboard-workspace .meter-heading h3{font-size:12px}.dashboard-workspace .meter-chart-heading{font-size:9px}}
+@media(prefers-reduced-motion:reduce){.dashboard-links *{transition:none!important}}

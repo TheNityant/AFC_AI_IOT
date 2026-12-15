@@ -49,7 +49,7 @@ function WaterGauge({value}:{value:unknown}){
  const valid=numeric(value)&&value>=0&&value<=1;
  return <div className="water-display"><svg viewBox="0 0 180 112" role="img" aria-label={valid?'Water activity '+fmt(value,4)+' on a scale from zero to one':'Water activity unavailable or outside display scale'}>
  <path d="M18 88 A72 72 0 0 1 162 88" stroke="var(--meter-track)" strokeWidth="11" strokeLinecap="round" fill="none" pathLength="100"/>
- {valid&&<path d="M18 88 A72 72 0 0 1 162 88" stroke="var(--meter-color)" strokeWidth="11" strokeLinecap="round" fill="none" pathLength="100" strokeDasharray={value*100+' 100'}/>}
+ {valid&&value>0&&<path d="M18 88 A72 72 0 0 1 162 88" stroke="var(--meter-color)" strokeWidth="11" strokeLinecap="round" fill="none" pathLength="100" strokeDasharray={value*100+' 100'}/>}
  {[0,.25,.5,.75,1].map(t=>{const a=Math.PI*(1-t);return <path key={t} d={'M'+(90+59*Math.cos(a))+' '+(88-59*Math.sin(a))+'L'+(90+53*Math.cos(a))+' '+(88-53*Math.sin(a))} stroke="currentColor" opacity=".35"/>})}
  <text x="18" y="108" textAnchor="middle" fill="currentColor" fontSize="10">0</text><text x="162" y="108" textAnchor="middle" fill="currentColor" fontSize="10">1</text><text x="90" y="16" textAnchor="middle" fill="currentColor" fontSize="9">0.5</text>
  </svg><div className="water-center"><Droplet size={24} strokeWidth={1.5}/><span>{valid?'Water activity':numeric(value)?'Outside scale':'Awaiting sensor'}</span></div></div>;

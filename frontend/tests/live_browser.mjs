@@ -70,6 +70,9 @@ try{
 
  insert(4,61.25);
  await page.locator('.v2-hero-value').filter({hasText:'61.25'}).waitFor({timeout:15000});
+ await page.getByRole('button',{name:'Collapse sidebar'}).click();
+ assert.equal(await page.locator('.shell').getAttribute('data-nav-compact'),'true');
+ await page.getByRole('button',{name:'Expand sidebar'}).click();
  await page.getByRole('button',{name:'Scientific analysis'}).click();
  await page.getByRole('button',{name:'Load history'}).click();
  await page.getByRole('status').filter({hasText:'4 archived samples'}).waitFor({timeout:15000});
@@ -90,17 +93,25 @@ try{
   await page.setViewportSize({width,height:width<500?844:900});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'horizontal overflow at '+width);
   assert.equal(await page.locator('.weather-metric').count(),6);
-  if(width<700){
-   const nav=await page.getByRole('navigation',{name:'Dashboard views'}).boundingBox();
-   assert.ok(nav&&nav.y+nav.height<=845&&nav.y>650,'bottom nav at '+width);
-   assert.ok((await page.getByRole('button',{name:'Scientific analysis'}).boundingBox())?.height>=44);
+  if(width<=900){
+   await page.getByRole('button',{name:'Open dashboard menu'}).click();
+   const drawer=page.getByRole('dialog',{name:'Dashboard menu'});
+   await drawer.waitFor();
+   assert.ok((await drawer.getByRole('button',{name:'Scientific analysis'}).boundingBox())?.height>=44);
+   if(width===390)await page.screenshot({path:'/tmp/afc-visual/dashboard-mobile-menu.png',animations:'disabled'});
+   await page.keyboard.press('Escape');
+   await drawer.waitFor({state:'hidden'});
+  }else{
+   await page.locator('.dashboard-sidebar').waitFor();
   }
   await page.screenshot({path:'/tmp/afc-visual/overview-'+width+'.png',fullPage:true,animations:'disabled'});
  }
  await page.setViewportSize({width:390,height:844});
- await page.getByRole('button',{name:'Scientific analysis'}).click();
+ await page.getByRole('button',{name:'Open dashboard menu'}).click();
+ await page.getByRole('dialog',{name:'Dashboard menu'}).getByRole('button',{name:'Scientific analysis'}).click();
  await page.getByRole('button',{name:'Load history'}).waitFor();
- await page.getByRole('button',{name:'Live overview'}).click();
+ await page.getByRole('button',{name:'Open dashboard menu'}).click();
+ await page.getByRole('dialog',{name:'Dashboard menu'}).getByRole('button',{name:'Live overview'}).click();
  await page.locator('.twin-viewport[data-renderer="ready"],.twin-viewport[data-renderer="fallback"]').waitFor({timeout:20000});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
  assert.deepEqual(errors,[]);
