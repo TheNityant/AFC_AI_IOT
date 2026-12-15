@@ -1,5 +1,9 @@
 'use client';
 import type {CSSProperties} from 'react';
+import dynamic from 'next/dynamic';
+import {motion,useReducedMotion} from 'motion/react';
+import {Thermometer,Droplet,Gauge,Waves,ArrowLeftRight,Fan} from 'lucide-react';
+const HydraulicTwin=dynamic(()=>import('./hydraulic-twin'),{ssr:false,loading:()=> <div className="twin-loading">Loading interactive system…</div>});
 import {Sample,Payload,fmt,numeric,diff} from '../lib/telemetry';
 
 function Trace({values,color='#487e75',domain}:{values:(number|null|undefined)[],color?:string,domain?:[number,number]}){
@@ -9,36 +13,10 @@ function Trace({values,color='#487e75',domain}:{values:(number|null|undefined)[]
  return <svg className="v2-trace" viewBox="0 0 320 66" preserveAspectRatio="none" aria-label="Recent measurements"><path d="M0 17H320 M0 40H320 M0 63H320" stroke="currentColor" strokeOpacity=".08" strokeDasharray="3 4"/><path d={d} stroke={color} strokeWidth="2.5" fill="none" vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round"/></svg>
 }
 function Value({v,unit,places=2}:{v:unknown,unit:string,places?:number}){return <div className="v2-value">{fmt(v,places)} <small>{unit}</small></div>}
-function Loop({p,stale}:{p:Payload,stale:boolean}){
- const active=!stale&&p.fanOn===true, flowing=!stale&&numeric(p.flowLpm)&&p.flowLpm>0;
- return <svg className="v2-loop" viewBox="0 0 460 258" role="img" aria-label="Conceptual hydraulic cooling loop, not plumbing schematic">
- <defs><linearGradient id="oilpipe" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#c76d45"/><stop offset=".54" stopColor="#dbab70"/><stop offset="1" stopColor="#56948e"/></linearGradient><linearGradient id="tankfill" x2="0" y2="1"><stop stopColor="#c8ded7"/><stop offset="1" stopColor="#82b1a8"/></linearGradient></defs>
- <path d="M89 175V87 Q89 65 111 65H347Q370 65 370 88V178H89" fill="none" stroke="currentColor" strokeOpacity=".09" strokeWidth="17" strokeLinejoin="round"/>
- <path d="M89 175V87 Q89 65 111 65H347Q370 65 370 88V178H89" fill="none" stroke="url(#oilpipe)" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round"/>
- {flowing&&<path className="v2-flowmotion" d="M89 175V87 Q89 65 111 65H347Q370 65 370 88V178H89" fill="none" stroke="#fff" strokeOpacity=".8" strokeWidth="2.5" strokeDasharray="5 15"/>}
- <rect x="42" y="162" width="94" height="55" rx="12" fill="#f5faf7" stroke="#88a99f"/><path d="M49 184 Q69 173 89 184T129 184 V205Q129 210 124 210H54Q49 210 49 205Z" fill="url(#tankfill)"/>
- <circle cx="89" cy="120" r="19" fill="#f9f6ee" stroke="#a98c72" strokeWidth="2"/><path d="M82 110L99 120 82 130Z" fill="#a98c72"/>
- <rect x="328" y="87" width="84" height="75" rx="13" fill="#eaf1ed" stroke="#8ca8a0"/>{Array.from({length:8},(_,i)=><path key={i} d={'M'+(337+i*9)+' 97V152'} stroke="#8ea8a0" strokeWidth="2"/>)}
- <g transform="translate(370 124)"><g className={active?'v2-fanspin':''}>{[0,90,180,270].map(a=><path key={a} transform={'rotate('+a+')'} d="M0 0C-24 -4 -22 -23 -8 -21C5 -19 8 -8 0 0Z" fill="#365e59"/>)}</g><circle r="5" fill="#23443e"/></g>
- <circle cx="161" cy="65" r="7" fill="#c76d45" stroke="#fff" strokeWidth="3"/><circle cx="300" cy="178" r="7" fill="#56948e" stroke="#fff" strokeWidth="3"/>
- <g fontSize="11" fill="currentColor"><text x="161" y="23" textAnchor="middle" opacity=".65">HOT OIL</text><text x="161" y="43" textAnchor="middle" fontSize="20" fontWeight="650">{fmt(p.hotC,2)}°</text><text x="300" y="204" textAnchor="middle" opacity=".65">COOLED OIL</text><text x="300" y="228" textAnchor="middle" fontSize="20" fontWeight="650">{fmt(p.coldC,2)}°</text><text x="89" y="235" textAnchor="middle">Reservoir</text><text x="370" y="78" textAnchor="middle">Cooler</text><text x="230" y="113" textAnchor="middle" opacity=".65">FLOW RATE</text><text x="230" y="138" textAnchor="middle" fontSize="20" fontWeight="650">{fmt(p.flowLpm,2)}</text><text x="230" y="153" textAnchor="middle" opacity=".65">L/min</text></g>
- </svg>
-}
-
 type Kind='temperature'|'viscosity'|'pressure'|'water'|'flow'|'cooling';
-function Glyph({kind}:{kind:Kind}){
- const shapes:Record<Kind,React.ReactNode>={
- temperature:<><path d="M10 5a2 2 0 0 1 4 0v9a5 5 0 1 1-4 0Z"/><path d="M12 9v9"/><circle cx="12" cy="18" r="1.5" fill="currentColor"/></>,
- viscosity:<><path d="M12 2C9 7 4 11 4 15a8 8 0 0 0 16 0c0-4-5-8-8-13Z"/><path d="M8 16c1 2 3 3 5 3"/></>,
- pressure:<><path d="M3 17a9 9 0 1 1 18 0"/><path d="m12 16 4-6M5 17h14"/><circle cx="12" cy="16" r="1" fill="currentColor"/></>,
- water:<><path d="M12 3C9 7 5 12 5 15a7 7 0 0 0 14 0c0-3-4-8-7-12Z"/><path d="M8 15a4 4 0 0 0 4 4"/></>,
- flow:<><path d="M3 7h16m-4-4 4 4-4 4M21 17H5m4-4-4 4 4 4"/></>,
- cooling:<><circle cx="12" cy="12" r="9"/><path d="M12 12c-8-2-4-9 0-6 2 2 0 6 0 6Zm0 0c8 2 4 9 0 6-2-2 0-6 0-6Zm0 0c2-8 9-4 6 0-2 2-6 0-6 0Zm0 0c-2 8-9 4-6 0 2-2 6 0 6 0Z"/></>
- };
- return <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{shapes[kind]}</svg>
-}
+function Glyph({kind}:{kind:Kind}){const Icon={temperature:Thermometer,viscosity:Droplet,pressure:Gauge,water:Waves,flow:ArrowLeftRight,cooling:Fan}[kind];return <Icon size={23} strokeWidth={1.7} aria-hidden="true"/>}
 function Metric({kind,title,children}:{kind:Kind,title:string,children:React.ReactNode}){
- return <article className={'weather-metric weather-'+kind}><div className="weather-card-title"><span className="weather-icon"><Glyph kind={kind}/></span><h3>{title}</h3></div>{children}</article>
+ const reduce=useReducedMotion();return <motion.article initial={reduce?false:{opacity:0,y:8}} animate={{opacity:1,y:0}} transition={{duration:reduce?0:.32}} className={'weather-metric weather-'+kind}><div className="weather-card-title"><span className="weather-icon"><Glyph kind={kind}/></span><h3>{title}</h3></div>{children}</article>
 }
 function PressureArt({a,b}:{a:unknown,b:unknown}){
  const values=[a,b];return <div className="weather-pressure-art">{values.map((v,i)=><div key={i}><div className="weather-pressure-track"><i style={{width:numeric(v)?Math.min(100,Math.max(0,v/2*100))+'%':'0%'}}/></div><div className="weather-pressure-label"><span>{i===0?'Upstream · P1':'Downstream · P2'}</span><b>{fmt(v,4)} bar</b></div></div>)}</div>
@@ -77,7 +55,7 @@ export default function Overview({p,recent,stale,rate,condition}:{p:Payload,rece
  <div className="weather-chart">{(['hotC','coldC','viscosityC','ambientC'] as const).map((k,i)=><Trace key={k} values={recent.map(s=>s.payload[k])} color={tempRows[i][2]} domain={domain}/>)}</div><div className="weather-chart-axis"><span>Earlier</span><span>Latest reading</span></div>
  </section>
  <section className="weather-circuit"><div className="weather-heading"><div><span className="weather-kicker">SYSTEM VISUALIZATION</span><h2>Oil in motion</h2></div><span className="weather-sub">{state}</span></div>
- <div className="weather-circuit-body"><div className="weather-loop-stage"><Loop p={p} stale={stale}/></div><aside className="weather-circuit-summary"><div><span>FLOW RATE</span><strong>{fmt(p.flowLpm,4)}<small> L/min</small></strong></div><div><span>PRESSURE DIFFERENCE</span><strong>{fmt(delta,4)}<small> bar</small></strong></div><div><span>COOLING DIFFERENCE</span><strong>{fmt(cool,3)}<small> °C</small></strong></div><p>Conceptual circuit, not a plumbing schematic. Motion represents reported flow and fan state, not measured RPM.</p></aside></div></section>
+ <div className="weather-circuit-body"><div className="weather-loop-stage"><HydraulicTwin p={p} stale={stale}/></div><aside className="weather-circuit-summary"><div><span>FLOW RATE</span><strong>{fmt(p.flowLpm,4)}<small> L/min</small></strong></div><div><span>PRESSURE DIFFERENCE</span><strong>{fmt(delta,4)}<small> bar</small></strong></div><div><span>COOLING DIFFERENCE</span><strong>{fmt(cool,3)}<small> °C</small></strong></div><p>Select a component in the interactive model to inspect associated live telemetry. No actuator controls.</p></aside></div></section>
  <div className="weather-heading weather-sensor-heading"><div><span className="weather-kicker">SENSOR TELEMETRY</span><h2>Oil condition at a glance</h2></div><span className="weather-sub">Six measurement groups</span></div>
  <section className="weather-grid">
  <Metric kind="temperature" title="Temperature"><Value v={p.hotC} unit="°C"/><div className="weather-thermals">{tempRows.map(([label,v,c])=><div key={label}><div className="weather-therm-track"><i style={{height:numeric(v)?Math.min(100,Math.max(0,v))+'%':'0%',background:c}}/></div><strong>{fmt(v,2)}°</strong><span>{label}</span></div>)}</div><p>All four thermal channels · illustrative 0–100°C scale</p></Metric>

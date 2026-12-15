@@ -1,5 +1,6 @@
 'use client';
 import {useEffect,useState,useMemo,useRef} from 'react';
+import {Activity,ChartNoAxesCombined,BrainCircuit} from 'lucide-react';
 import {createClient, type Session} from '@supabase/supabase-js';
 import {API,Sample,Payload,fmt,diff,numeric,mergeSamples,readStream} from '../lib/telemetry';
 import Scientific from './scientific';
@@ -67,7 +68,7 @@ export default function Home(){
  if(auth&&!session)return <main className="login"><div className="loginPanel"><div className="wordmark">AFC <span>intelligence</span></div><h1>Access your unit</h1><p>Sign in with your authorized email.</p><label>Email<input type="email" value={email} onChange={e=>setEmail(e.target.value)}/></label><button onClick={signIn} disabled={!email}>Send sign-in code</button>{sent&&<><label>Code<input value={otp} onChange={e=>setOtp(e.target.value)} autoComplete="one-time-code"/></label><button onClick={verify} disabled={!otp}>Verify code</button></>}<p role="status">{message}</p></div></main>;
  return <main className="shell" style={{backgroundColor:palette(p.hotC,stale,rate)}}>
  <header><div className="wordmark">AFC <span>intelligence</span></div><div className="status"><i className={stale?'stale':'live'}/>{stale?'STALE / CONNECTING':'STREAM CONNECTED'} <small>{age===null?'':age.toFixed(1)+'s old'}</small>{auth&&<button onClick={()=>auth.auth.signOut()}>Sign out</button>}</div></header>
- <nav aria-label="Dashboard views">{(['overview','scientific','predict'] as const).map(m=><button key={m} className={mode===m?'selected':''} onClick={()=>setMode(m)}>{m==='overview'?'Live overview':m==='scientific'?'Scientific analysis':'Predictive maintenance'}</button>)}</nav>
+ <nav aria-label="Dashboard views">{(['overview','scientific','predict'] as const).map(m=><button key={m} className={mode===m?'selected':''} onClick={()=>setMode(m)}>{m==='overview'?<Activity size={17} aria-hidden="true"/>:m==='scientific'?<ChartNoAxesCombined size={17} aria-hidden="true"/>:<BrainCircuit size={17} aria-hidden="true"/>}{m==='overview'?'Live overview':m==='scientific'?'Scientific analysis':'Predictive maintenance'}</button>)}</nav>
  <div className="source">{latest?.source==='simulated'?'SIMULATED TELEMETRY · NOT PHYSICAL READINGS':latest?.source==='measured'?'MEASURED SOURCE · calibration not independently verified':'AWAITING TELEMETRY'} {latest&&' / '+latest.deviceId.slice(0,8)}</div>
  {mode==='overview'?<Overview p={p} recent={recent} stale={stale} rate={rate} condition={condition}/>:mode==='scientific'?<><Scientific samples={samples}/><Archive key={session?.user.id??'demo'} token={token}/></>:<Readiness key={session?.user.id??'demo'} token={token}/>}
 

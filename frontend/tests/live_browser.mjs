@@ -26,6 +26,10 @@ try{
  await page.getByText('STREAM CONNECTED',{exact:false}).waitFor({timeout:10000});
  assert.equal(await page.locator('.weather-metric').count(),6);
  await page.getByRole('heading',{name:'Oil in motion'}).waitFor();
+ await page.locator('.twin-viewport[data-renderer="ready"],.twin-viewport[data-renderer="fallback"]').waitFor({timeout:20000});
+ await page.getByRole('button',{name:'Viscosity branch',exact:true}).click();
+ await page.getByText('Capillary measurement',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Hot sensor',exact:true}).click();
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
  insert(4,61.25);
  await page.locator('.v2-hero-value').filter({hasText:'61.25'}).waitFor({timeout:15000});
