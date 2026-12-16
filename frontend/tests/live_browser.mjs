@@ -74,6 +74,9 @@ try{
  assert.equal(await page.locator('.shell').getAttribute('data-nav-compact'),'true');
  await page.getByRole('button',{name:'Expand sidebar'}).click();
  await page.getByRole('button',{name:'Scientific analysis'}).click();
+ await page.locator('.science-empty').getByText('No water activity readings',{exact:true}).waitFor();
+ assert.equal(await page.locator('.scientific-workspace .plot').count(),5);
+ await page.screenshot({path:'/tmp/afc-visual/scientific-desktop.png',fullPage:true,animations:'disabled'});
  await page.getByRole('button',{name:'Load history'}).click();
  await page.getByRole('status').filter({hasText:'4 archived samples'}).waitFor({timeout:15000});
  await page.getByRole('button',{name:'Predictive maintenance'}).click();

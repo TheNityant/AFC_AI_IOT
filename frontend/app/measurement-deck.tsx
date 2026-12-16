@@ -62,7 +62,7 @@ function Cooling({p,stale}:{p:Payload;stale:boolean}){
 function MeasurementDeck({p,recent,stale}:{p:Payload;recent:Sample[];stale:boolean}){
  const delta=diff(p.p1Bar,p.p2Bar),cool=diff(p.hotC,p.coldC);
  const points=(key:'viscosityMpaS'|'flowLpm')=>recent.map(s=>({t:Date.parse(s.sampledAt),v:s.payload[key]}));
- return <section className="measurement-deck" aria-label="Oil measurements"><div className="deck-heading"><div><h2>Measurements</h2><p>Oil condition and circulation</p></div><span className="deck-state"><i data-live={!stale}/>{stale?'Last received sample':'Live readings'}</span></div>
+ return <section className="measurement-deck" aria-label="Oil measurements"><div className="deck-heading"><div><h2>Measurements</h2><p>Oil condition and circulation</p></div><span className="deck-state"><i data-live={!stale}/>{!recent.length?'Awaiting telemetry':stale?'Last received sample':'Live readings'}</span></div>
  <div className="measurement-grid">
  <Card kind="temperature" title="Temperature" description="Four thermal channels"><TemperatureChannels p={p}/></Card>
  <Card kind="viscosity" title="Dynamic viscosity" description="Reported oil viscosity"><Reading value={p.viscosityMpaS} unit="mPa·s"/><MiniSeries points={points('viscosityMpaS')} unit="mPa·s" label="Recorded viscosity over time"/><p className="meter-footnote">At capillary temperature: {fmt(p.viscosityC,2)} °C</p></Card>
