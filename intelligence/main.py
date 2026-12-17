@@ -35,10 +35,10 @@ class OilRfObservation(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     request_id: str = Field(min_length=1, max_length=64)
-    fps_temp: FiniteFloat
-    fps_v: FiniteFloat
-    icm_rh: FiniteFloat
-    icm_pc14: FiniteFloat
+    fps_temp: FiniteFloat = Field(ge=0, le=200)
+    fps_v: FiniteFloat = Field(gt=0)
+    icm_rh: FiniteFloat = Field(ge=0, le=100)
+    icm_pc14: FiniteFloat = Field(ge=0)
 
 
 @app.post("/internal/v1/oil-rf/demo")
@@ -56,5 +56,5 @@ def oil_rf_demo(request: OilRfObservation, authorization: str | None = Header(de
         "request_id": request.request_id,
         "status": "EXPERIMENTAL",
         "model_version": MODEL_SHA256,
-        "raw_model_output": prediction,
+        **prediction,
     }

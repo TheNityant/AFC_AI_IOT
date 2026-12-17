@@ -59,21 +59,30 @@ class OilRfDemoController {
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(payload))).build();
             var response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() == 422) return error(422, "Model features outside accepted range");
             if (response.statusCode() != 200 || response.body().length() > 4096) {
                 return error(503, "Oil RF inference unavailable");
             }
             var result = json.readTree(response.body());
             var output = result.path("raw_model_output");
+            var predictedOd = result.path("predicted_oh_od");
+            var relative = result.path("relative_degradation_percent");
             String version = result.path("model_version").asText();
             if (!requestId.equals(result.path("request_id").asText())
                 || !"EXPERIMENTAL".equals(result.path("status").asText())
-                || !version.matches("[0-9a-f]{64}") || !output.isNumber() || !Double.isFinite(output.asDouble())) {
+                || !version.matches("[0-9a-f]{64}")
+                || !output.isNumber() || !Double.isFinite(output.asDouble())
+                || !predictedOd.isNumber() || !Double.isFinite(predictedOd.asDouble())
+                || !relative.isNumber() || !Double.isFinite(relative.asDouble())
+                || relative.asDouble() < 0 || relative.asDouble() > 100) {
                 return error(503, "Invalid inference response");
             }
             return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of(
                 "status", "EXPERIMENTAL", "runId", runId, "sequence", sequence,
                 "sampledAt", sample.sampledAt().toString(), "source", sample.source(),
-                "modelVersion", version, "rawModelOutput", output.asDouble()));
+                "modelVersion", version, "rawModelOutput", output.asDouble(),
+                "predictedOhOd", predictedOd.asDouble(),
+                "relativeDegradationPercent", relative.asDouble()));
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             return error(503, "Oil RF demo interrupted");

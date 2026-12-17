@@ -7,7 +7,7 @@ from threading import Lock
 
 FEATURES = ("fps_temp", "fps_v", "icm_rh", "icm_pc14")
 MODEL_SHA256 = "bcdd883170fbfa94488292aeb54c794f5a6ae0539689964e9af3d6f57f850f50"
-MODEL_PATH = Path(__file__).resolve().parent / "models" / "oil_rf_model.pkl"
+MODEL_PATH = Path(__file__).resolve().parent / "model" / "oil_rf_model.pkl"
 _model_lock = Lock()
 
 
@@ -23,8 +23,12 @@ def _load_model():
     model = model_bundle["model"]
     if tuple(model_bundle["features"]) != FEATURES or tuple(model.feature_names_in_) != FEATURES:
         raise ValueError("Unexpected model feature contract")
+    od_min = float(model_bundle["od_min"])
+    od_max = float(model_bundle["od_max"])
+    if not (isfinite(od_min) and isfinite(od_max) and od_max > od_min):
+        raise ValueError("Invalid degradation scale")
     model.n_jobs = 1
-    return model
+    return model, od_min, od_max
 
 
 def predict_one(values):
@@ -32,7 +36,13 @@ def predict_one(values):
 
     row = pandas.DataFrame([[values[name] for name in FEATURES]], columns=FEATURES)
     with _model_lock:
-        result = float(_load_model().predict(row)[0])
+        model, od_min, od_max = _load_model()
+        result = float(model.predict(row)[0])
     if not isfinite(result):
         raise ValueError("Nonfinite model output")
-    return result
+    relative = (result - od_min) / (od_max - od_min) * 100
+    return {
+        "raw_model_output": result,
+        "predicted_oh_od": round(result, 3),
+        "relative_degradation_percent": round(min(100.0, max(0.0, relative)), 2),
+    }
