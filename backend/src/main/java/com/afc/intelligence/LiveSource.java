@@ -60,6 +60,30 @@ class LiveSource {
             return out;
         }catch(Exception ex){log.warn("Historical read failed: {}",ex.getClass().getSimpleName());throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,"Historical data unavailable");}
     }
+    record OilRfSample(Instant sampledAt, String source, Map<String, Double> features) {}
+
+    Optional<OilRfSample> oilRfSample(UUID run, long sequence) throws SQLException {
+        String sql = """
+            select sampled_at, source, fps_temp, fps_v, icm_rh, icm_pc14
+            from public.oil_rf_samples where device_id = ? and run_id = ? and sequence = ?
+            """;
+        try (var connection = pool.getConnection(); var query = connection.prepareStatement(sql)) {
+            query.setObject(1, device);
+            query.setObject(2, run);
+            query.setLong(3, sequence);
+            query.setQueryTimeout(3);
+            try (var row = query.executeQuery()) {
+                if (!row.next()) return Optional.empty();
+                var features = new LinkedHashMap<String, Double>();
+                for (String name : List.of("fps_temp", "fps_v", "icm_rh", "icm_pc14")) {
+                    features.put(name, row.getObject(name, Double.class));
+                }
+                return Optional.of(new OilRfSample(
+                    row.getTimestamp("sampled_at").toInstant(), row.getString("source"), features));
+            }
+        }
+    }
+
     boolean ready(){long last=lastSuccessfulRefresh;return last!=0 && System.nanoTime()-last<java.util.concurrent.TimeUnit.SECONDS.toNanos(10);}
     boolean member(String user){
         try(Connection c=pool.getConnection();PreparedStatement p=c.prepareStatement("select 1 from public.device_members where device_id=? and user_id=?")){
