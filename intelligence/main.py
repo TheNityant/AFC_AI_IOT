@@ -3,7 +3,8 @@ import secrets
 import math
 from typing import Literal
 from fastapi import FastAPI, Header, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, FiniteFloat
+from oil_rf import MODEL_SHA256, predict_one
 
 app = FastAPI(title="AFC private inference contract")
 class Observation(BaseModel):
@@ -28,3 +29,32 @@ def inference(request: InferenceRequest, authorization: str | None = Header(defa
     if not token or not authorization or not secrets.compare_digest(authorization, "Bearer " + token):
         raise HTTPException(401, "Unauthorized")
     return readiness(request)
+
+
+class OilRfObservation(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    request_id: str = Field(min_length=1, max_length=64)
+    fps_temp: FiniteFloat = Field(ge=0, le=200)
+    fps_v: FiniteFloat = Field(gt=0)
+    icm_rh: FiniteFloat = Field(ge=0, le=100)
+    icm_pc14: FiniteFloat = Field(ge=0)
+
+
+@app.post("/internal/v1/oil-rf/demo")
+def oil_rf_demo(request: OilRfObservation, authorization: str | None = Header(default=None)):
+    token = os.environ.get("AFC_INFERENCE_TOKEN")
+    if not token or not authorization or not secrets.compare_digest(authorization, "Bearer " + token):
+        raise HTTPException(401, "Unauthorized")
+    if os.environ.get("AFC_OIL_RF_DEMO_ENABLED") != "true":
+        raise HTTPException(503, "Oil RF demo disabled")
+    try:
+        prediction = predict_one(request.model_dump(exclude={"request_id"}))
+    except Exception as exc:
+        raise HTTPException(503, "Oil RF model unavailable") from exc
+    return {
+        "request_id": request.request_id,
+        "status": "EXPERIMENTAL",
+        "model_version": MODEL_SHA256,
+        **prediction,
+    }
