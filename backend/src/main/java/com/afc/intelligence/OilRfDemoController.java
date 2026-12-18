@@ -67,9 +67,9 @@ class OilRfDemoController {
             var output = result.path("raw_model_output");
             var predictedOd = result.path("predicted_oh_od");
             var relative = result.path("relative_degradation_percent");
-            String version = result.path("model_version").asText();
-            if (!requestId.equals(result.path("request_id").asText())
-                || !"EXPERIMENTAL".equals(result.path("status").asText())
+            String version = result.path("model_version").asString();
+            if (!requestId.equals(result.path("request_id").asString())
+                || !"EXPERIMENTAL".equals(result.path("status").asString())
                 || !version.matches("[0-9a-f]{64}")
                 || !output.isNumber() || !Double.isFinite(output.asDouble())
                 || !predictedOd.isNumber() || !Double.isFinite(predictedOd.asDouble())
