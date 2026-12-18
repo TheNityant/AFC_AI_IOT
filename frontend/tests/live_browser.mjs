@@ -1,4 +1,4 @@
-// Actual Next production browser smoke; mock Auth session, actual Java SSE + CI PostgreSQL.
+// Actual Next production browser smoke with mock Supabase Auth, Java SSE and CI PostgreSQL.
 import {chromium} from 'playwright';
 import {readFileSync,mkdirSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
@@ -16,11 +16,33 @@ try{
  const page=await browser.newPage({viewport:{width:1366,height:900}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('http://127.0.0.1:8765/auth/v1/user',route=>route.fulfill({json:user,headers:{'Access-Control-Allow-Origin':'http://127.0.0.1:3000'}}));
+ const authHeaders={
+  'Access-Control-Allow-Origin':'http://127.0.0.1:3000',
+  'Access-Control-Allow-Methods':'POST, OPTIONS',
+  'Access-Control-Allow-Headers':'apikey, authorization, content-type, x-client-info, x-supabase-api-version',
+ };
+ await page.route('http://127.0.0.1:8765/auth/v1/otp?**',async route=>{
+  if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:authHeaders});
+  assert.equal(new URL(route.request().url()).searchParams.get('redirect_to'),'http://127.0.0.1:3000');
+  assert.equal(route.request().postDataJSON().create_user,false);
+  assert.equal(route.request().postDataJSON().email,user.email);
+  await route.fulfill({json:{},headers:authHeaders});
+ });
+ await page.route('http://127.0.0.1:8765/auth/v1/verify',async route=>{
+  if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:authHeaders});
+  const body=route.request().postDataJSON();
+  assert.equal(body.email,user.email);
+  assert.equal(body.type,'email');
+  assert.equal(body.token,'123456');
+  await route.fulfill({json:session,headers:authHeaders});
+ });
  await page.goto('http://127.0.0.1:3000');
  await page.getByRole('heading',{name:'Access your unit'}).waitFor();
- await page.evaluate(s=>localStorage.setItem('sb-127-auth-token',JSON.stringify(s)),session);
+ await page.getByLabel('Email',{exact:true}).fill(user.email);
+ await page.getByRole('button',{name:'Email me a sign-in link or code'}).click();
+ await page.getByLabel('Code',{exact:true}).fill('123456');
  insert(3,60.01);
- await page.reload();
+ await page.getByRole('button',{name:'Verify code'}).click();
  await page.locator('.v2-hero-value').filter({hasText:'60.01'}).waitFor({timeout:20000});
  await page.getByText('SIMULATED TELEMETRY · NOT PHYSICAL READINGS',{exact:false}).waitFor();
  await page.getByText('STREAM CONNECTED',{exact:false}).waitFor({timeout:10000});

@@ -7,26 +7,36 @@ import {createClient, type Session} from '@supabase/supabase-js';
 import {API,Sample,Payload,fmt,diff,numeric,mergeSamples,readStream} from '../lib/telemetry';
 import Overview from './overview';
 import DashboardNav,{type DashboardView} from './dashboard-nav';
+import SignIn from './sign-in';
 const Scientific=dynamic(()=>import('./scientific'),{loading:()=> <div className="panel">Loading scientific tools…</div>});
 const Archive=dynamic(()=>import('./archive'),{loading:()=> <div className="panel">Loading archive…</div>});
 const Readiness=dynamic(()=>import('./readiness'),{loading:()=> <div className="panel">Loading intelligence tools…</div>});
 const emptyPayload:Payload={};
-const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
-const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+const url=process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim();
 const auth=url&&key?createClient(url,key):null;
+const authMisconfigured=!auth&&(Boolean(url||key)||process.env.NEXT_PUBLIC_VERCEL_ENV==='production');
 export default function Home(){
- const [samples,setSamples]=useState<Sample[]>([]),[connected,setConnected]=useState(false),[now,setNow]=useState(0),[mode,setMode]=useState<'overview'|'scientific'|'predict'>('overview'),[session,setSession]=useState<Session|null>(null),[email,setEmail]=useState(''),[otp,setOtp]=useState(''),[sent,setSent]=useState(false),[message,setMessage]=useState('');
+ const [samples,setSamples]=useState<Sample[]>([]),[connected,setConnected]=useState(false),[now,setNow]=useState(0),[mode,setMode]=useState<'overview'|'scientific'|'predict'>('overview'),[session,setSession]=useState<Session|null>(null);
+ const [authReady,setAuthReady]=useState(!auth);
  const [theme,setTheme]=useState<'dark'|'light'>('light');
  const [preview,setPreview]=useState<ThermalPreview>('auto');
  const [menuOpen,setMenuOpen]=useState(false),[compactNav,setCompactNav]=useState(false);
  useEffect(()=>{try{const saved=localStorage.getItem('afc-theme');if(saved==='dark'||saved==='light')setTheme(saved)}catch{}},[]);
  function toggleTheme(){const next=theme==='dark'?'light':'dark';setTheme(next);try{localStorage.setItem('afc-theme',next)}catch{}}
  useEffect(()=>{setNow(Date.now());const timer=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(timer)},[]);
- useEffect(()=>{if(!auth)return;let active=true;auth.auth.getSession().then(({data})=>{if(active)setSession(data.session)});const sub=auth.auth.onAuthStateChange((_e,s)=>{setSession(s)});return()=>{active=false;sub.data.subscription.unsubscribe()}},[]);
+ useEffect(()=>{
+   if(!auth)return;
+   const {data:{subscription}}=auth.auth.onAuthStateChange((_event,currentSession)=>{
+     setSession(currentSession);
+     setAuthReady(true);
+   });
+   return()=>subscription.unsubscribe();
+ },[]);
  const token=session?.access_token;
  useEffect(()=>{
    setSamples([]);setConnected(false);
-   if(auth&&!token)return;
+   if(authMisconfigured||(auth&&!token))return;
    const ac=new AbortController();let cancelled=false;
    const headers:Record<string,string>=token?{Authorization:'Bearer '+token}:{};
    async function connect(){let delay=500;
@@ -53,9 +63,9 @@ export default function Home(){
  const prev=useMemo(()=>samples.findLast(s=>latest&&Date.parse(latest.sampledAt)-Date.parse(s.sampledAt)>=10000),[samples,latest]);
  const rate=prev&&latest&&numeric(p.hotC)&&numeric(prev.payload.hotC)?(p.hotC-prev.payload.hotC)*60000/(Date.parse(latest.sampledAt)-Date.parse(prev.sampledAt)):null;
  const condition=stale?'Waiting for current data':numeric(rate)&&rate<-.1?'Temperature falling':numeric(rate)&&rate>.1?'Temperature rising':'Thermal monitoring';
- async function signIn(){if(!auth)return;const {error}=await auth.auth.signInWithOtp({email,options:{shouldCreateUser:false}});setSent(!error);setMessage(error?.message||'Check your email for a code or link.');}
- async function verify(){if(!auth)return;const {error}=await auth.auth.verifyOtp({email,token:otp,type:'email'});setMessage(error?.message||'Signed in');}
- if(auth&&!session)return <main className="login"><div className="loginPanel"><div className="wordmark">AFC <span>intelligence</span></div><h1>Access your unit</h1><p>Sign in with your authorized email.</p><label>Email<input type="email" value={email} onChange={e=>setEmail(e.target.value)}/></label><button onClick={signIn} disabled={!email}>Send sign-in code</button>{sent&&<><label>Code<input value={otp} onChange={e=>setOtp(e.target.value)} autoComplete="one-time-code"/></label><button onClick={verify} disabled={!otp}>Verify code</button></>}<p role="status">{message}</p></div></main>;
+ if(authMisconfigured)return <main className="login"><div className="loginPanel"><h1>Sign-in setup incomplete</h1><p>Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY for this deployment, then rebuild the site.</p></div></main>;
+ if(!authReady)return <main className="login"><div className="loginPanel" role="status">Checking your session…</div></main>;
+ if(auth&&!session)return <SignIn auth={auth.auth}/>;
  return <main className="shell" data-theme={theme} data-view={mode} data-appearance={appearance} data-preview={mode==='overview'&&preview!=='auto'} data-nav-compact={compactNav}>
  <DashboardNav value={mode} open={menuOpen} onClose={()=>setMenuOpen(false)} compact={compactNav} onCompact={()=>setCompactNav(v=>!v)} onChange={(next:DashboardView)=>{setMenuOpen(false);if(next===mode)return;setMode(next);window.scrollTo({top:0,behavior:'instant'})}}/>
  <div className="dashboard-workspace">
