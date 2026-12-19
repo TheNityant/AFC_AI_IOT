@@ -215,7 +215,7 @@ try{
  await page.getByRole('dialog',{name:'Dashboard menu'}).getByRole('button',{name:'Predictive maintenance'}).click();
  await page.locator('.replay-process-idle').waitFor();
  assert.equal(await page.locator('.replay-process-step').count(),4);
- const replayPath=/\\/api\\/v1\\/machines\\/[^/]+\\/oil-replay/;
+ const replayPath=/\/api\/v1\/machines\/[^/]+\/oil-replay/;
  await page.route(replayPath,async route=>{
    if(route.request().method()!=='GET')return route.continue();
    await new Promise(resolve=>setTimeout(resolve,1100));
