@@ -44,10 +44,14 @@ class LiveSource {
         }catch(Exception ex){log.warn("Telemetry reconciliation failed: {}",ex.getClass().getSimpleName());}
     }
     List<Sample> range(Instant from,Instant to,Instant before,Long beforeId,int limit) {
+        return range(device, from, to, before, beforeId, limit);
+    }
+
+    List<Sample> range(UUID selected, Instant from, Instant to, Instant before, Long beforeId, int limit) {
         String sql="select id,device_id,boot_id,sequence,sampled_at,ingested_at,source,payload from public.telemetry_samples where device_id=? and sampled_at>=? and sampled_at<?"
           +(before==null?"":" and (sampled_at,id)<(?,?)")+" order by sampled_at desc,id desc limit ?";
         try(Connection c=pool.getConnection();PreparedStatement p=c.prepareStatement(sql)){
-            p.setObject(1,device);p.setTimestamp(2,Timestamp.from(from));p.setTimestamp(3,Timestamp.from(to));
+            p.setObject(1,selected);p.setTimestamp(2,Timestamp.from(from));p.setTimestamp(3,Timestamp.from(to));
             int n=4;
             if(before!=null){p.setTimestamp(n++,Timestamp.from(before));p.setLong(n++,beforeId);}
             p.setInt(n,limit);p.setQueryTimeout(5);
@@ -85,9 +89,68 @@ class LiveSource {
     }
 
     boolean ready(){long last=lastSuccessfulRefresh;return last!=0 && System.nanoTime()-last<java.util.concurrent.TimeUnit.SECONDS.toNanos(10);}
-    boolean member(String user){
+    record OilCycle(Instant startedAt, int ratedHours) {}
+    record ReplayRow(int sequence, int csvRow, Map<String, Double> features) {}
+
+    Optional<OilCycle> currentCycle(UUID selected) throws SQLException {
+        String sql = "select started_at, rated_hours from public.machine_oil_cycles where device_id=? and ended_at is null";
+        try (var connection = pool.getConnection(); var query = connection.prepareStatement(sql)) {
+            query.setObject(1, selected);
+            query.setQueryTimeout(3);
+            try (var rows = query.executeQuery()) {
+                if (!rows.next()) return Optional.empty();
+                return Optional.of(new OilCycle(rows.getTimestamp("started_at").toInstant(), rows.getInt("rated_hours")));
+            }
+        }
+    }
+
+    List<Sample> machineTail(UUID selected, Instant started, Long after) throws SQLException {
+        String filter = after == null ? "order by id desc limit 90" : " and id>? order by id limit 256";
+        String sql = "select id,device_id,boot_id,sequence,sampled_at,ingested_at,source,payload "
+            + "from public.telemetry_samples where device_id=? and sampled_at>=? " + filter;
+        try (var connection = pool.getConnection(); var query = connection.prepareStatement(sql)) {
+            query.setObject(1, selected);
+            query.setTimestamp(2, Timestamp.from(started));
+            if (after != null) query.setLong(3, after);
+            query.setQueryTimeout(3);
+            var result = new ArrayList<Sample>();
+            try (var rows = query.executeQuery()) {
+                while (rows.next()) {
+                    var payload = mapper.readValue(rows.getString("payload"), new TypeReference<Map<String,Object>>() {});
+                    result.add(new Sample(rows.getLong("id"), rows.getString("device_id"), rows.getString("boot_id"),
+                        rows.getLong("sequence"), rows.getTimestamp("sampled_at").toInstant(),
+                        rows.getTimestamp("ingested_at").toInstant(), rows.getString("source"), payload));
+                }
+            }
+            if (after == null) Collections.reverse(result);
+            return result;
+        }
+    }
+
+    List<ReplayRow> replayRows(String scenario) throws SQLException {
+        String sql = "select sequence,csv_row,fps_temp,fps_v,icm_rh,icm_pc14 "
+            + "from public.oil_demo_replays where scenario=? order by sequence";
+        try (var connection = pool.getConnection(); var query = connection.prepareStatement(sql)) {
+            query.setString(1, scenario);
+            query.setQueryTimeout(3);
+            var result = new ArrayList<ReplayRow>();
+            try (var rows = query.executeQuery()) {
+                while (rows.next()) {
+                    var features = new LinkedHashMap<String, Double>();
+                    for (String name : List.of("fps_temp", "fps_v", "icm_rh", "icm_pc14")) {
+                        features.put(name, rows.getDouble(name));
+                    }
+                    result.add(new ReplayRow(rows.getInt("sequence"), rows.getInt("csv_row"), features));
+                }
+            }
+            return result;
+        }
+    }
+
+    boolean member(String user){return member(device,user);}
+    boolean member(UUID selected, String user){
         try(Connection c=pool.getConnection();PreparedStatement p=c.prepareStatement("select 1 from public.device_members where device_id=? and user_id=?")){
-            p.setObject(1,device);p.setObject(2,UUID.fromString(user));p.setQueryTimeout(3);
+            p.setObject(1,selected);p.setObject(2,UUID.fromString(user));p.setQueryTimeout(3);
             try(ResultSet r=p.executeQuery()){return r.next();}
         }catch(Exception e){return false;}
     }

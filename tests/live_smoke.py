@@ -61,3 +61,15 @@ p=json.loads(body)
 assert code==200 and p['status']=='MODEL_NOT_QUALIFIED' and p['validMeasurements']==0 and p['prediction'] is None,(code,p)
 assert call('/api/v1/intelligence/readiness',tokens['nonmember'])[0]==403
 print('PASS: persisted range pagination, limits, authorization, private inference readiness')
+
+machine='20000000-0000-0000-0000-000000000001'
+scoped='/api/v1/machines/'+machine
+assert call(scoped+'/telemetry')[0]==401
+assert call(scoped+'/telemetry',tokens['nonmember'])[0]==403
+assert call(scoped+'/telemetry',tokens['member'])[0]==409
+subprocess.run(['psql','-v','ON_ERROR_STOP=1','-c',f"insert into public.machine_oil_cycles(device_id,rated_hours,started_at) values ('{machine}',500,now()-interval '2 seconds')"],check=True)
+code,body,_=call(scoped+'/telemetry',tokens['member'])
+assert code==200 and all(s['deviceId']==machine for s in json.loads(body)),(code,body)
+assert call(scoped+'/range?'+urlencode({'from':q['from'],'to':q['to']}),tokens['member'])[0]==200
+assert call(scoped+'/oil-replay?scenario=good_stable',tokens['member'])[0]==503
+print('PASS: scoped machine access, active oil cycle and disabled replay handling')

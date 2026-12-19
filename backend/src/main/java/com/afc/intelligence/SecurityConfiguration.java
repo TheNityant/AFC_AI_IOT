@@ -31,7 +31,7 @@ class SecurityConfiguration {
     }
     @Bean @Profile("live")
     SecurityFilterChain live(HttpSecurity h, LiveSource source,UrlBasedCorsConfigurationSource corsConfigurationSource)throws Exception{
-        return h.cors(c->c.configurationSource(corsConfigurationSource)).authorizeHttpRequests(a->a.dispatcherTypeMatchers(DispatcherType.ASYNC,DispatcherType.ERROR).permitAll().requestMatchers("/healthz").permitAll().requestMatchers("/api/v1/**").access((auth,context)->{
+        return h.cors(c->c.configurationSource(corsConfigurationSource)).authorizeHttpRequests(a->a.dispatcherTypeMatchers(DispatcherType.ASYNC,DispatcherType.ERROR).permitAll().requestMatchers("/healthz").permitAll().requestMatchers("/api/v1/machines/**").authenticated().requestMatchers("/api/v1/**").access((auth,context)->{
             var authentication=auth.get();
             var principal=authentication==null?null:authentication.getPrincipal();
             return new org.springframework.security.authorization.AuthorizationDecision(principal instanceof Jwt jwt && source.member(jwt.getSubject()));

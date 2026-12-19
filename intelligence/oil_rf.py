@@ -31,18 +31,26 @@ def _load_model():
     return model, od_min, od_max
 
 
-def predict_one(values):
+def predict_many(values):
     import pandas
 
-    row = pandas.DataFrame([[values[name] for name in FEATURES]], columns=FEATURES)
+    rows = pandas.DataFrame([[row[name] for name in FEATURES] for row in values], columns=FEATURES)
     with _model_lock:
         model, od_min, od_max = _load_model()
-        result = float(model.predict(row)[0])
-    if not isfinite(result):
-        raise ValueError("Nonfinite model output")
-    relative = (result - od_min) / (od_max - od_min) * 100
-    return {
-        "raw_model_output": result,
-        "predicted_oh_od": round(result, 3),
-        "relative_degradation_percent": round(min(100.0, max(0.0, relative)), 2),
-    }
+        results = model.predict(rows)
+    predictions = []
+    for raw in results:
+        result = float(raw)
+        if not isfinite(result):
+            raise ValueError("Nonfinite model output")
+        relative = (result - od_min) / (od_max - od_min) * 100
+        predictions.append({
+            "raw_model_output": result,
+            "predicted_oh_od": round(result, 3),
+            "relative_degradation_percent": round(min(100.0, max(0.0, relative)), 2),
+        })
+    return predictions
+
+
+def predict_one(values):
+    return predict_many([values])[0]
