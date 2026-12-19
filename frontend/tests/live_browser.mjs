@@ -60,6 +60,19 @@ try{
    const answer=asViewer("select public.afc_start_oil_cycle('"+machine+"','Bench rig fresh oil',"+body.rated+","+(cycle?"'"+cycle+"'":"null")+")");
    return route.fulfill({json:answer,headers:authHeaders});
   }
+  if(method==='afc_list_oil_refills'){
+   assert.equal(route.request().postDataJSON().machine,machine);
+   const rows=asViewer("select coalesce(json_agg(r),'[]') from public.afc_list_oil_refills('"+machine+"') r");
+   return route.fulfill({json:JSON.parse(rows),headers:authHeaders});
+  }
+  if(method==='afc_record_oil_refill'){
+   const {machine:target,expected_cycle,liters,memo}=route.request().postDataJSON();
+   assert.equal(target,machine);
+   assert.equal(expected_cycle,sql("select id from public.machine_oil_cycles where device_id='"+machine+"' and ended_at is null"));
+   assert.equal(liters,0.75);
+   assert.equal(memo,'Topped up after inspection');
+   return route.fulfill({json:asViewer("select public.afc_record_oil_refill('"+machine+"','"+expected_cycle+"',0.75,'Topped up after inspection')"),headers:authHeaders});
+  }
   if(method==='afc_leave_guest_machines')
    return route.fulfill({json:asViewer("select public.afc_leave_guest_machines()"),headers:authHeaders});
   throw Error('Unexpected Supabase RPC '+method);
@@ -73,6 +86,15 @@ try{
  await page.getByLabel('Rated oil life (operating hours)').fill('500');
  await page.getByRole('button',{name:'Start oil cycle'}).click();
  await page.getByRole('button',{name:'Bench rig fresh oil · Switch machine'}).waitFor();
+ const originalCycle=sql("select id from public.machine_oil_cycles where device_id='"+machine+"' and ended_at is null");
+ await page.getByRole('button',{name:'Refill oil',exact:true}).click();
+ await page.getByRole('heading',{name:'Refill oil',exact:true}).waitFor();
+ await page.getByLabel('Volume added (litres, optional)').fill('0.750');
+ await page.getByLabel('Refill note (optional)').fill('Topped up after inspection');
+ await page.getByRole('button',{name:'Record refill'}).click();
+ await page.getByText('Refill recorded. Oil-cycle age and rated service life were not reset.').waitFor();
+ assert.equal(sql("select id from public.machine_oil_cycles where device_id='"+machine+"' and ended_at is null"),originalCycle);
+ assert.equal(sql("select count(*) from public.machine_oil_refills where cycle_id='"+originalCycle+"'"),'1');
  insert(3,60.01);
  assert.equal(guestSignups,1);
  await page.locator('.v2-hero-value').filter({hasText:'60.01'}).waitFor({timeout:20000});
@@ -89,6 +111,14 @@ try{
 
  await page.getByRole('heading',{name:'Hydraulic circuit'}).waitFor();
  await page.locator('.twin-viewport[data-renderer="ready"],.twin-viewport[data-renderer="fallback"]').waitFor({timeout:20000});
+ if(await page.locator('.twin-viewport').getAttribute('data-renderer')==='ready'){
+   assert.equal(await page.locator('.twin-labels').getAttribute('data-all'),'true');
+   assert.equal(await page.locator('.twin-labels>span').count(),9);
+   await page.locator('.twin-labels').getByText('P1 · IN').waitFor();
+   await page.locator('.twin-labels').getByText('PT100 · T2').waitFor();
+   await page.getByRole('button',{name:'P1 pressure',exact:true}).click();
+   await page.getByText('Upstream pressure · P1',{exact:true}).waitFor();
+ }
  await page.getByRole('button',{name:'Viscosity branch',exact:true}).click();
  await page.getByText('Capillary measurement',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Hot sensor',exact:true}).click();
@@ -172,7 +202,12 @@ try{
  await page.getByLabel('Machine name').fill('Bench rig fresh oil');
  await page.getByLabel('Rated oil life (operating hours)').fill('300');
  assert.equal(await page.getByRole('button',{name:'Start oil cycle'}).isDisabled(),true);
- await page.getByLabel('I confirm the oil has been replaced.').check();
+ const checkBox=page.locator('.oil-confirmation input[type="checkbox"]');
+ const checkBounds=await checkBox.boundingBox();
+ const captionBounds=await page.locator('.oil-confirmation span').boundingBox();
+ assert.ok(checkBounds&&captionBounds&&checkBounds.x+checkBounds.width<=captionBounds.x+1,'checkbox must align left of text');
+ assert.ok(Math.abs(checkBounds.y-captionBounds.y)<18,'checkbox must share the text row');
+ await page.getByLabel('I confirm the oil has been physically replaced.').check();
  await page.getByRole('button',{name:'Start oil cycle'}).click();
  await page.getByRole('button',{name:'Bench rig fresh oil · Switch machine'}).waitFor();
  await page.getByText('AWAITING TELEMETRY',{exact:true}).waitFor();
@@ -219,5 +254,5 @@ try{
  assert.equal(secondSignups,1);
  await guestPage.close();
  assert.deepEqual(errors,[]);
- console.log('PASS: permanent QR reused by separate operator, first oil setup and replacement, machine-scoped API, UI and responsive navigation');
+ console.log('PASS: permanent QR reused by separate operator, first oil setup, refill and replacement, sensor labels and machine-scoped API, UI and responsive navigation');
 }finally{await browser.close()}
