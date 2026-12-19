@@ -13,3 +13,14 @@ Reuse the sticker you have already printed; it is valid until rotated or revoked
 A temporary viewer invitation code stays read-only and cannot initialize or replace oil. Permanent sticker access is scoped to its machine and cannot write telemetry, issue new stickers, or change another machine's history. Oil-cycle write permissions are checked by the database, not just hidden in frontend UI.
 
 **Security limitation:** Anyone holding a photo/copy of the permanent sticker can view that machine and reset its oil cycle. Put stickers in an access-controlled area and rotate a leaked code. For unsupervised public machines, use an additional user-verification step rather than treating a visible sticker as sufficient authorization.
+
+
+## Refill oil versus replace oil
+
+A **Refill oil** action records a top-up while keeping the current oil-cycle start date and rated service life unchanged. The operator can optionally enter the volume in litres and a note. Refill events are saved in public.machine_oil_refills, linked to the active oil cycle. They can be reviewed in the refill form.
+
+**Replace oil** is intentionally different: it starts a fresh cycle and archives the old one. The UI requires explicit confirmation that the oil has physically been replaced.
+
+To enable refills on an existing deployment that already has migrations 001–009, run [010_oil_refills.sql](../supabase/migrations/010_oil_refills.sql) exactly once in Supabase SQL Editor, then deploy the frontend. Do not rerun 008, replace the printed QR, or reset a cycle to record a simple top-up.
+
+The 3D circuit now shows all available schematic equipment and sensor markers on first load. Markers are *illustrative positions* aligned with the current conceptual scene, not verified assembly coordinates; they must be updated from final PCB/manifold/mechanical placement before being used as a hardware installation drawing.
