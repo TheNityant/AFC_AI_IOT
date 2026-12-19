@@ -183,7 +183,7 @@ try{
  const guestClaims=JSON.parse(Buffer.from(tokens.guest.split('.')[1],'base64url').toString());
  const guestUser={...user,id:guestClaims.sub,is_anonymous:true,email:undefined};
  const guestSession={...session,user:guestUser,access_token:tokens.guest,expires_at:guestClaims.exp};
- const viewerCode=sql("select public.afc_issue_pairing_code('"+machine+"',false)");
+ const viewerCode=sql("select public.afc_issue_machine_sticker_code('"+machine+"')");
  let guestSignups=0;
  await guestPage.route('http://127.0.0.1:8765/auth/v1/signup',async route=>{
   if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:authHeaders});
