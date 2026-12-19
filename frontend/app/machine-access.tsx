@@ -21,10 +21,11 @@ function OilSetup({machine, save, cancel}: {
   const [name, setName] = useState(machine.name);
   const [hours, setHours] = useState(machine.rated_hours?.toString() ?? '');
   const [busy, setBusy] = useState(false);
+  const [confirmed, setConfirmed] = useState(!machine.cycle_id);
   const [error, setError] = useState('');
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || (machine.cycle_id !== null && !confirmed)) return;
     setError('');
     setBusy(true);
     try {
@@ -37,11 +38,13 @@ function OilSetup({machine, save, cancel}: {
   }
   return <form onSubmit={submit}>
     <h1>{machine.cycle_id ? 'Start a fresh oil cycle' : 'Set up your machine'}</h1>
-    <p>{machine.cycle_id ? 'The previous oil cycle will be archived.' : 'Enter the machine name and the rated service interval for its oil.'}</p>
+    <p>{machine.cycle_id ? 'The previous oil cycle will be archived. Continue only after physically replacing the oil.' : 'Enter the machine name and the rated service interval for its oil.'}</p>
     <label>Machine name<input required maxLength={100} value={name} onChange={event => setName(event.target.value)} disabled={busy}/></label>
     <label>Rated oil life (operating hours)<input type="number" min={1} max={100000} step={1} required
       value={hours} onChange={event => setHours(event.target.value)} disabled={busy}/></label>
-    <button type="submit" disabled={busy || !name.trim()}>{busy ? 'Saving…' : 'Start oil cycle'}</button>
+    {machine.cycle_id && <label><input type="checkbox" checked={confirmed} disabled={busy}
+      onChange={event => setConfirmed(event.target.checked)}/> I confirm the oil has been replaced.</label>}
+    <button type="submit" disabled={busy || !name.trim() || (machine.cycle_id !== null && !confirmed)}>{busy ? 'Saving…' : 'Start oil cycle'}</button>
     <button type="button" onClick={cancel} disabled={busy}>Back to machines</button>
     {error && <p role="alert">{error}</p>}
   </form>;
@@ -128,7 +131,7 @@ export default function MachineAccess({client, viewer, guest, children}: {
   if (machine?.cycle_id && !settingUp && !showPicker) {
     return children(machine, <div className="machine-controls">
       <button onClick={() => setShowPicker(true)}>{machine.name} · Switch machine</button>
-      {machine.can_manage && <button onClick={() => setSettingUp(true)}>Change oil</button>}
+      {machine.can_manage && <button onClick={() => setSettingUp(true)}>Replace oil</button>}
       <button onClick={logout}>Sign out</button>
     </div>, refresh);
   }
@@ -148,8 +151,8 @@ export default function MachineAccess({client, viewer, guest, children}: {
     {(!machine || showPicker || !machine.can_manage) && <>
       <h1>Your machines</h1>
       {list === null && !error && <p role="status">Loading machines…</p>}
-      {guest && list?.length === 0 && <p>Enter a new viewer code to open a machine.</p>}
-      {machine && !machine.cycle_id && !machine.can_manage && <p>Ask the machine manager to start its first oil cycle.</p>}
+      {guest && list?.length === 0 && <p>Scan the machine sticker or enter its permanent code to open the machine.</p>}
+      {machine && !machine.cycle_id && !machine.can_manage && <p>This temporary viewer code is read-only. Scan the permanent sticker to configure oil life.</p>}
       {list?.map(item => <button className="machine-choice" key={item.device_id}
         onClick={() => choose(item.device_id)}>{item.name}{item.cycle_id ? ' · ' + item.rated_hours + ' h rated' : ' · Setup pending'}</button>)}
       <form onSubmit={pair}>
