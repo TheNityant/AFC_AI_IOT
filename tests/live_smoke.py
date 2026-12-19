@@ -94,8 +94,12 @@ guest_api=tokens['guest']
 assert call(scoped+'/telemetry',guest_api)[0]==403
 subprocess.run(['psql','-v','ON_ERROR_STOP=1','-c',f"insert into auth.users(id) values ('{guest}'); insert into public.machine_guest_members(device_id,user_id,expires_at) values ('{machine}','{guest}',now()+interval '1 hour')"],check=True)
 assert call(scoped+'/telemetry',guest_api)[0]==200
+code,body,_=call(scoped+'/oil-replay',guest_api)
+assert code==200 and len(json.loads(body)['points'])==50,(code,body)
+assert call('/api/v1/machines/20000000-0000-0000-0000-000000000002/oil-replay',guest_api)[0]==403
 assert call('/api/v1/machines/20000000-0000-0000-0000-000000000002/telemetry',guest_api)[0]==403
 assert call('/api/v1/telemetry/history',guest_api)[0]==403
 subprocess.run(['psql','-v','ON_ERROR_STOP=1','-c',f"update public.machine_guest_members set expires_at=now()-interval '1 minute' where user_id='{guest}'"],check=True)
 assert call(scoped+'/telemetry',guest_api)[0]==403
-print('PASS: guest telemetry requires an unexpired grant to the requested machine')
+assert call(scoped+'/oil-replay',guest_api)[0]==403
+print('PASS: guest machine telemetry and model replay require unexpired scoped grants')
