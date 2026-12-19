@@ -11,6 +11,14 @@ function insert(sequence,hot){
  const sql="set role authenticated; select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false); insert into public.telemetry_samples(device_id,boot_id,sequence,sampled_at,source,payload) values ('20000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001',"+sequence+",now(),'simulated',"+ "'"+JSON.stringify({hotC:hot,coldC:50,viscosityC:55,ambientC:29,p1Bar:1.2,p2Bar:0.9,flowLpm:2.5,viscosityMpaS:45,waterActivity:null,fanOn:true})+"');";
  execFileSync('psql',['-v','ON_ERROR_STOP=1','-c',sql],{stdio:'ignore'});
 }
+const machine='20000000-0000-0000-0000-000000000001';
+function sql(query){
+ return execFileSync('psql',['-qAt','-v','ON_ERROR_STOP=1','-c',query],{encoding:'utf8'}).trim();
+}
+function asViewer(query){
+ return sql("set local role authenticated; set local \"request.jwt.claim.sub\" = '"+claims.sub+"'; "+query);
+}
+const pairingCode=sql("select public.afc_issue_pairing_code('"+machine+"',true)");
 const browser=await chromium.launch({headless:true});
 try{
  const page=await browser.newPage({viewport:{width:1366,height:900}});
@@ -36,20 +44,42 @@ try{
   assert.equal(body.token,'123456');
   await route.fulfill({json:session,headers:authHeaders});
  });
- await page.goto('http://127.0.0.1:3000');
+ await page.route('http://127.0.0.1:8765/rest/v1/rpc/**',async route=>{
+  if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:authHeaders});
+  const method=new URL(route.request().url()).pathname.split('/').at(-1);
+  if(method==='afc_list_machines'){
+   const rows=asViewer("select coalesce(json_agg(t),'[]') from public.afc_list_machines() t");
+   return route.fulfill({json:JSON.parse(rows),headers:authHeaders});
+  }
+  if(method==='afc_redeem_pairing_code'){
+   const {pair_code}=route.request().postDataJSON();
+   assert.equal(pair_code,pairingCode.replaceAll('-',''));
+   const id=asViewer("select public.afc_redeem_pairing_code('"+pairingCode+"')");
+   return route.fulfill({json:id,headers:authHeaders});
+  }
+  assert.equal(method,'afc_start_oil_cycle');
+  const body=route.request().postDataJSON();
+  const current=sql("select id from public.machine_oil_cycles where device_id='"+machine+"' and ended_at is null");
+  assert.deepEqual(body,{machine, machine_name:'Bench rig fresh oil', rated:300, expected_cycle:current});
+  const next=asViewer("select public.afc_start_oil_cycle('"+machine+"','Bench rig fresh oil',300,'"+current+"')");
+  return route.fulfill({json:next,headers:authHeaders});
+ });
+ await page.goto('http://127.0.0.1:3000/#pair='+pairingCode);
  await page.getByRole('heading',{name:'Access your unit'}).waitFor();
+ await page.waitForFunction(code=>document.querySelector('input[placeholder="ABC-123-XYZ"]')?.value===code,pairingCode);
  await page.getByLabel('Email',{exact:true}).fill(user.email);
  await page.getByRole('button',{name:'Email me a sign-in link or code'}).click();
  await page.getByLabel('Code',{exact:true}).fill('123456');
  insert(3,60.01);
  await page.getByRole('button',{name:'Verify code'}).click();
+ await page.getByRole('button',{name:'Pair machine',exact:true}).click();
  await page.locator('.v2-hero-value').filter({hasText:'60.01'}).waitFor({timeout:20000});
  await page.getByText('SIMULATED TELEMETRY · NOT PHYSICAL READINGS',{exact:false}).waitFor();
- await page.getByText('STREAM CONNECTED',{exact:false}).waitFor({timeout:10000});
+ await page.getByText('TELEMETRY CONNECTED',{exact:false}).waitFor({timeout:10000});
  assert.equal(await page.locator('.weather-metric').count(),6);
  await page.getByRole('region',{name:'Oil measurements'}).waitFor();
- await page.locator('.meter-temperature .temp-channel').nth(3).waitFor();
- assert.equal(await page.locator('.meter-temperature .temp-channel').count(),4);
+ await page.locator('.meter-temperature').getByText('PT100 · T1').waitFor();
+ await page.locator('.meter-particles').getByText('Awaiting calibrated particle sensor').waitFor();
  assert.equal(await page.locator('.meter-pressure .pressure-row').count(),2);
  await page.locator('.meter-water').getByText('Awaiting sensor').waitFor();
  assert.ok((await page.locator('.meter-viscosity .meter-reading').innerText()).includes('45.0000'));
@@ -79,8 +109,6 @@ try{
  assert.equal(await page.locator('.shell').getAttribute('data-theme'),'light');
  await page.getByRole('button',{name:'30',exact:true}).click();
  assert.equal(await page.getByRole('button',{name:'30',exact:true}).getAttribute('aria-pressed'),'true');
- await page.getByRole('button',{name:'Ambient',exact:true}).click();
- assert.equal(await page.getByRole('button',{name:'Ambient',exact:true}).getAttribute('aria-pressed'),'false');
  await page.getByRole('button',{name:'Expand 3D view'}).click();
  await page.locator('.twin-expanded').waitFor();
  await page.keyboard.press('Escape');
@@ -97,14 +125,13 @@ try{
  await page.getByRole('button',{name:'Expand sidebar'}).click();
  await page.getByRole('button',{name:'Scientific analysis'}).click();
  await page.locator('.science-empty').getByText('No water activity readings',{exact:true}).waitFor();
- assert.equal(await page.locator('.scientific-workspace .plot').count(),5);
+ assert.equal(await page.locator('.scientific-workspace .plot').count(),4);
  await page.screenshot({path:'/tmp/afc-visual/scientific-desktop.png',fullPage:true,animations:'disabled'});
  await page.getByRole('button',{name:'Load history'}).click();
- await page.getByRole('status').filter({hasText:'4 archived samples'}).waitFor({timeout:15000});
+ await page.getByRole('status').filter({hasText:'3 archived samples'}).waitFor({timeout:15000});
  await page.getByRole('button',{name:'Predictive maintenance'}).click();
- await page.getByRole('button',{name:'Check data readiness'}).click();
- await page.getByText('0 usable measurement pairs / 4 samples examined',{exact:false}).waitFor({timeout:15000});
- assert.equal(await page.getByRole('button',{name:'Generate prediction — model not qualified'}).isDisabled(),true);
+ await page.getByRole('button',{name:'Run model replay'}).click();
+ await page.getByRole('status').filter({hasText:'50 model scores'}).waitFor({timeout:20000});
  await page.getByRole('button',{name:'Live overview'}).click();
  await page.setViewportSize({width:390,height:844});
  await page.locator('.measurement-deck').screenshot({path:'/tmp/afc-visual/measurements-mobile.png',animations:'disabled'});
@@ -139,6 +166,16 @@ try{
  await page.getByRole('dialog',{name:'Dashboard menu'}).getByRole('button',{name:'Live overview'}).click();
  await page.locator('.twin-viewport[data-renderer="ready"],.twin-viewport[data-renderer="fallback"]').waitFor({timeout:20000});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+ await page.getByRole('button',{name:'Change oil'}).click();
+ await page.getByLabel('Machine name').fill('Bench rig fresh oil');
+ await page.getByLabel('Rated oil life (operating hours)').fill('300');
+ await page.getByRole('button',{name:'Start oil cycle'}).click();
+ await page.getByRole('button',{name:'Bench rig fresh oil · Switch machine'}).waitFor();
+ await page.getByText('AWAITING TELEMETRY',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Open dashboard menu'}).click();
+ await page.getByRole('dialog',{name:'Dashboard menu'}).getByRole('button',{name:'Predictive maintenance'}).click();
+ await page.getByRole('button',{name:'Run model replay'}).click();
+ await page.getByRole('status').filter({hasText:'30 model scores'}).waitFor({timeout:20000});
  assert.deepEqual(errors,[]);
- console.log('PASS: production Next app, auth gate, seeded test session, database-to-SSE-to-render update, navigation, mobile width');
+ console.log('PASS: production Next app, auth gate, QR deep link, SQL pairing, oil-cycle isolation, machine telemetry, replay and responsive navigation');
 }finally{await browser.close()}

@@ -91,7 +91,7 @@ jobs:
         run: |
           python3 -m venv /tmp/afc-ml
           /tmp/afc-ml/bin/pip install -r intelligence/requirements.txt
-          AFC_INFERENCE_TOKEN=ci-only-inference /tmp/afc-ml/bin/uvicorn main:app --app-dir intelligence --host 127.0.0.1 --port 8001 >/tmp/afc-ml.log 2>&1 &
+          PYTHONPATH=intelligence AFC_OIL_RF_DEMO_ENABLED=true AFC_INFERENCE_TOKEN=ci-only-inference /tmp/afc-ml/bin/uvicorn ci_oil_inference:app --app-dir tests --host 127.0.0.1 --port 8001 >/tmp/afc-ml.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8001/openapi.json >/dev/null && break; sleep 1; done
           curl -fsS http://127.0.0.1:8001/openapi.json >/dev/null
       - name: Test actual live container
@@ -103,12 +103,13 @@ jobs:
             -e AFC_DB_USER=afc_reader -e AFC_DB_PASSWORD=ci-only-password \
             -e AFC_DEVICE_ID=20000000-0000-0000-0000-000000000001 \
             -e AFC_JWT_ISSUER=http://127.0.0.1:8765 \
-            -e AFC_INFERENCE_ORIGIN=http://127.0.0.1:8001 -e AFC_INFERENCE_TOKEN=ci-only-inference \
+            -e AFC_INFERENCE_ORIGIN=http://127.0.0.1:8001 -e AFC_INFERENCE_TOKEN=ci-only-inference -e AFC_OIL_RF_DEMO_ENABLED=true \
             -e AFC_FRONTEND_ORIGIN=http://127.0.0.1:3000 afc-ci
           python3 tests/live_smoke.py
       - name: Build and verify actual browser dashboard
         working-directory: frontend
         env:
+          NEXT_PUBLIC_AFC_MACHINE_PAIRING: "true"
           NEXT_PUBLIC_API_ORIGIN: http://127.0.0.1:10000
           NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:8765
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-only-fake-public-key

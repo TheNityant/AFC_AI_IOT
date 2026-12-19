@@ -4,7 +4,7 @@ import {API,Sample} from '../lib/telemetry';
 import Scientific from './scientific';
 type Cursor={sampledAt:string;id:number};
 type Page={samples:Sample[];nextCursor:Cursor|null;storage:string};
-export default function Archive({token}:{token?:string}){
+export default function Archive({token,machine}:{token?:string;machine?:string}){
  const [hours,setHours]=useState('1'),[page,setPage]=useState<Page|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const bounds=useRef<{from:string;to:string}|null>(null),active=useRef<AbortController|null>(null);
  useEffect(()=>()=>active.current?.abort(),[]);
@@ -15,7 +15,7 @@ export default function Archive({token}:{token?:string}){
   const q=new URLSearchParams({...bounds.current,limit:'500'});
   if(older&&page?.nextCursor){q.set('beforeTime',page.nextCursor.sampledAt);q.set('beforeId',String(page.nextCursor.id));}
   setBusy(true);setError('');
-  try{const res=await fetch(API+'/api/v1/telemetry/range?'+q,{cache:'no-store',headers:token?{Authorization:'Bearer '+token}:{},signal:ac.signal});
+  try{const res=await fetch(API+(machine?'/api/v1/machines/'+machine+'/range':'/api/v1/telemetry/range')+'?'+q,{cache:'no-store',headers:token?{Authorization:'Bearer '+token}:{},signal:ac.signal});
    if(!res.ok)throw Error('History unavailable ('+res.status+')');
    const next=await res.json() as Page;if(!ac.signal.aborted)setPage(next);
   }catch(e){if(!ac.signal.aborted)setError(e instanceof Error?e.message:'History unavailable');}

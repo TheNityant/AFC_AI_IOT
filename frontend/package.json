@@ -10,20 +10,21 @@
     "check": "tsc --noEmit"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.90.0",
+    "echarts": "^6.0.0",
+    "jsqr": "1.4.0",
+    "lucide-react": "^0.468.0",
+    "motion": "^12.23.0",
     "next": "^16.4.5",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "echarts": "^6.0.0",
-    "@supabase/supabase-js": "^2.90.0",
-    "three": "0.180.0",
-    "motion": "^12.23.0",
-    "lucide-react": "^0.468.0"
+    "three": "0.180.0"
   },
   "devDependencies": {
-    "typescript": "^5.9.0",
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "@types/three": "0.180.0"
+    "@types/three": "0.180.0",
+    "typescript": "^5.9.0"
   }
 }

@@ -67,9 +67,15 @@ scoped='/api/v1/machines/'+machine
 assert call(scoped+'/telemetry')[0]==401
 assert call(scoped+'/telemetry',tokens['nonmember'])[0]==403
 assert call(scoped+'/telemetry',tokens['member'])[0]==409
-subprocess.run(['psql','-v','ON_ERROR_STOP=1','-c',f"insert into public.machine_oil_cycles(device_id,rated_hours,started_at) values ('{machine}',500,now()-interval '2 seconds')"],check=True)
+subprocess.run(['psql','-v','ON_ERROR_STOP=1','-c',f"insert into public.machine_oil_cycles(device_id,rated_hours,started_at) select '{machine}',500,sampled_at from public.telemetry_samples where device_id='{machine}' and sequence=2"],check=True)
 code,body,_=call(scoped+'/telemetry',tokens['member'])
-assert code==200 and all(s['deviceId']==machine for s in json.loads(body)),(code,body)
+assert code==200 and [s['payload']['hotC'] for s in json.loads(body)]==[59.25],(code,body)
 assert call(scoped+'/range?'+urlencode({'from':q['from'],'to':q['to']}),tokens['member'])[0]==200
-assert call(scoped+'/oil-replay?scenario=good_stable',tokens['member'])[0]==503
-print('PASS: scoped machine access, active oil cycle and disabled replay handling')
+assert call(scoped+'/oil-replay?scenario=good_stable',tokens['nonmember'])[0]==403
+code,body,_=call(scoped+'/oil-replay?scenario=good_stable',tokens['member'])
+replay=json.loads(body)
+assert code==200 and len(replay['points'])==50 and replay['checkpointHours']==10,(code,replay)
+assert replay['points'][0]['operatingHours']==10 and replay['points'][-1]['operatingHours']==500
+first_source=subprocess.check_output(['psql','-At','-c',"select fps_temp from public.oil_replay_good_stable where sequence=1"],text=True)
+assert replay['points'][0]['predictedOhOd']==float(first_source)
+print('PASS: machine membership, active oil cycle, replay cadence and SQL-to-private-inference data flow')

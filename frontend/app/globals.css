@@ -383,3 +383,22 @@ h1,h2,h3,p,dl,dd{margin:0}p{line-height:1.5}svg{flex-shrink:0}
 @media(max-width:700px){.dashboard-workspace .thermal-stage .weather-hero,.dashboard-workspace .thermal-stage .weather-circuit{padding:18px}.dashboard-workspace .thermal-stage .twin-viewport{height:260px;min-height:230px}.dashboard-workspace .measurement-grid .instrument-card{border-radius:12px}.dashboard-workspace .meter-icon{width:18px;height:22px}.dashboard-workspace .meter-icon svg{width:17px}.scientific-workspace>.panelHead{flex-wrap:wrap}.scientific-workspace>.panelHead h1{font-size:22px}.scientific-workspace .scientificPanel{padding:16px}.scientific-workspace .plot{height:230px}.science-empty{min-height:150px}.scientific-workspace .scienceGrid{gap:12px}}
 .dashboard-workspace .thermal-stage .twin-expanded .twin-viewport{height:auto;min-height:0;flex:1}
 @media(min-width:521px) and (max-width:700px){.scientific-workspace .scienceGrid{grid-template-columns:1fr}}
+
+.pairing-field { margin-block: 16px; }
+.pairing-field video { display: block; width: 100%; margin-top: 12px; border-radius: 8px; }
+.machine-panel .machine-choice, .machine-panel form > button + button, .machine-logout { margin-top: 8px; }
+.machine-controls, .replay-form { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-block: 12px; }
+.machine-controls button { max-width: 100%; overflow-wrap: anywhere; }
+.replay-form label { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.oil-replay-chart { width: 100%; min-height: 260px; }
+.replay-table { overflow-x: auto; }
+.replay-table table { width: 100%; border-collapse: collapse; }
+.replay-table th, .replay-table td { padding: 6px; text-align: right; font-variant-numeric: tabular-nums; }
+@media (pointer: coarse) {
+ .pairing-field button, .machine-panel button, .machine-controls button { min-height: 44px; }
+}
+
+@media (pointer: coarse) {
+ .pairing-field { display: flex; flex-direction: column; }
+ .pairing-field .camera-pairing { order: -1; }
+}

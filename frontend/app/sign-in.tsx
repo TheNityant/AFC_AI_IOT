@@ -1,7 +1,12 @@
-import {useState, type FormEvent} from 'react';
+import {useEffect, useState, type FormEvent} from 'react';
 import type {SupabaseClient} from '@supabase/supabase-js';
+import PairingField, {pairingFromLocation, storePairing} from './pairing-field';
 
-export default function SignIn({auth}: {auth: SupabaseClient['auth']}) {
+export default function SignIn({auth, pairing = false}: {auth: SupabaseClient['auth']; pairing?: boolean}) {
+  const [pairCode, setPairCode] = useState('');
+  useEffect(() => {
+    if (pairing) setPairCode(pairingFromLocation());
+  }, [pairing]);
   const [email, setEmail] = useState('');
   const [sentTo, setSentTo] = useState('');
   const [code, setCode] = useState('');
@@ -49,6 +54,10 @@ export default function SignIn({auth}: {auth: SupabaseClient['auth']}) {
         <div className="wordmark">AFC <span>intelligence</span></div>
         <h1>Access your unit</h1>
         <p>{sentTo ? <>Open the sign-in link sent to <strong>{sentTo}</strong> or enter the code from the email.</> : 'Sign in with your authorized email.'}</p>
+        {pairing && !sentTo && <PairingField value={pairCode} onChange={value => {
+          setPairCode(value);
+          storePairing(value);
+        }} disabled={pending}/>}
         <form onSubmit={submit}>
           {sentTo ? (
             <label>

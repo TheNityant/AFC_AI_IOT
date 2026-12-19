@@ -1,9 +1,9 @@
 'use client';
 import {memo,useId,type ReactNode} from 'react';
-import {Thermometer,Droplet,Gauge,ArrowLeftRight,Fan,ArrowDownRight,ArrowUpRight,Minus,Waves} from 'lucide-react';
+import {Thermometer,Droplet,Gauge,ArrowLeftRight,ScanLine,Waves} from 'lucide-react';
 import {type Sample,type Payload,numeric,fmt,diff} from '../lib/telemetry';
-type Kind='temperature'|'viscosity'|'pressure'|'water'|'flow'|'cooling';
-const icons={temperature:Thermometer,viscosity:Droplet,pressure:Gauge,water:Waves,flow:ArrowLeftRight,cooling:Fan};
+type Kind='temperature'|'viscosity'|'pressure'|'water'|'flow'|'particles';
+const icons={temperature:Thermometer,viscosity:Droplet,pressure:Gauge,water:Waves,flow:ArrowLeftRight,particles:ScanLine};
 function Card({kind,title,description,children}:{kind:Kind;title:string;description:string;children:ReactNode}){
  const Icon=icons[kind];
  return <article className={'weather-metric instrument-card meter-'+kind}><div className="meter-heading"><div className="meter-icon"><Icon size={20} strokeWidth={1.65} aria-hidden="true"/></div><div><h3>{title}</h3><p>{description}</p></div></div>{children}</article>;
@@ -34,12 +34,6 @@ function MiniSeries({points,unit,places=2,label}:{points:Point[];unit:string;pla
  <div className="meter-extents"><Meta label="Min" value={fmt(min,places)+(min===null?'':' '+unit)}/><Meta label="Max" value={fmt(max,places)+(max===null?'':' '+unit)}/></div>
  </div>
 }
-function TemperatureChannels({p}:{p:Payload}){
- const rows=[{name:'Hot oil',tag:'T1',value:p.hotC,color:'var(--chart-hot)'},{name:'Capillary',tag:'T2',value:p.viscosityC,color:'var(--chart-capillary)'},{name:'Cooled oil',tag:'T3',value:p.coldC,color:'var(--chart-cold)'},{name:'Ambient',tag:'T4',value:p.ambientC,color:'var(--chart-ambient)'}];
- const values=rows.map(r=>r.value).filter(numeric);
- const lo=Math.min(0,...values),hi=Math.max(80,...values);
- return <div className="temp-channels"><div className="meter-chart-heading"><span>Sensor comparison</span><span>{lo.toFixed(0)} to {hi.toFixed(0)} °C display scale</span></div><div className="temp-columns">{rows.map(row=><div className="temp-channel" key={row.tag}><div className="temp-rail"><div className="temp-rail-ticks"/>{numeric(row.value)&&<i style={{height:((row.value-lo)/(hi-lo)*100)+'%',background:row.color}}/>}{!numeric(row.value)&&<span>—</span>}</div><strong>{fmt(row.value,2)}<small>°</small></strong><span>{row.name}</span><small className="temp-tag">{row.tag}</small></div>)}</div></div>;
-}
 function PressureComparison({p}:{p:Payload}){
  const vals=[p.p1Bar,p.p2Bar].filter(numeric),lo=Math.min(0,...vals),hi=Math.max(2,...vals),width=hi-lo;
  const baseline=(-lo/width)*100;
@@ -54,22 +48,17 @@ function WaterGauge({value}:{value:unknown}){
  <text x="18" y="108" textAnchor="middle" fill="currentColor" fontSize="10">0</text><text x="162" y="108" textAnchor="middle" fill="currentColor" fontSize="10">1</text><text x="90" y="16" textAnchor="middle" fill="currentColor" fontSize="9">0.5</text>
  </svg><div className="water-center"><Droplet size={24} strokeWidth={1.5}/><span>{valid?'Water activity':numeric(value)?'Outside scale':'Awaiting sensor'}</span></div></div>;
 }
-function Cooling({p,stale}:{p:Payload;stale:boolean}){
- const valid=numeric(p.hotC)&&numeric(p.coldC),fan=!stale&&p.fanOn===true;
- const state=stale||p.fanOn==null?'Unavailable':fan?'On':'Off';
- return <div className="cooling-diagram"><div className="cooling-endpoint"><span>Inlet</span><strong>{fmt(p.hotC,2)}°</strong></div><div className="cooling-transfer"><div className="cooling-pipe"/><div className={'cooling-fan '+(fan?'is-running':'')}><Fan size={34} strokeWidth={1.4}/></div><div className="cooling-pipe return"/></div><div className="cooling-endpoint"><span>Outlet</span><strong>{fmt(p.coldC,2)}°</strong></div><div className="cooling-state"><i data-on={fan}/><span>Fan {state.toLowerCase()}</span><small>{valid?'Hot − cold':'Incomplete temperatures'}</small></div></div>;
-}
 function MeasurementDeck({p,recent,stale}:{p:Payload;recent:Sample[];stale:boolean}){
- const delta=diff(p.p1Bar,p.p2Bar),cool=diff(p.hotC,p.coldC);
- const points=(key:'viscosityMpaS'|'flowLpm')=>recent.map(s=>({t:Date.parse(s.sampledAt),v:s.payload[key]}));
+ const delta=diff(p.p1Bar,p.p2Bar);
+ const points=(key:'hotC'|'viscosityMpaS'|'flowLpm'|'particleCount14PerMl')=>recent.map(s=>({t:Date.parse(s.sampledAt),v:s.payload[key]}));
  return <section className="measurement-deck" aria-label="Oil measurements"><div className="deck-heading"><div><h2>Measurements</h2><p>Oil condition and circulation</p></div><span className="deck-state"><i data-live={!stale}/>{!recent.length?'Awaiting telemetry':stale?'Last received sample':'Live readings'}</span></div>
  <div className="measurement-grid">
- <Card kind="temperature" title="Temperature" description="Four thermal channels"><TemperatureChannels p={p}/></Card>
- <Card kind="viscosity" title="Dynamic viscosity" description="Reported oil viscosity"><Reading value={p.viscosityMpaS} unit="mPa·s"/><MiniSeries points={points('viscosityMpaS')} unit="mPa·s" label="Recorded viscosity over time"/><p className="meter-footnote">At capillary temperature: {fmt(p.viscosityC,2)} °C</p></Card>
+ <Card kind="temperature" title="Hot-oil temperature" description="PT100 · T1"><Reading value={p.hotC} unit="°C" places={2}/><MiniSeries points={points('hotC')} unit="°C" label="Recorded hot-oil temperature over time"/></Card>
+ <Card kind="viscosity" title="Dynamic viscosity" description="Reported oil viscosity"><Reading value={p.viscosityMpaS} unit="mPa·s"/><MiniSeries points={points('viscosityMpaS')} unit="mPa·s" label="Recorded viscosity over time"/></Card>
  <Card kind="pressure" title="Differential pressure" description="Across the capillary"><Reading value={delta} unit="bar"/><PressureComparison p={p}/></Card>
- <Card kind="water" title="Water activity" description="Dimensionless moisture activity"><Reading value={p.waterActivity} unit="aw"/><WaterGauge value={p.waterActivity}/><p className="meter-footnote">0–1 scale · not water concentration in ppm</p></Card>
+ <Card kind="water" title="Water activity" description="Dimensionless moisture activity"><Reading value={p.waterActivity} unit="aw"/><WaterGauge value={p.waterActivity}/><p className="meter-footnote">{numeric(p.waterPpm)?'Reported water concentration: '+fmt(p.waterPpm,1)+' ppm':'Water concentration (ppm) awaiting oil-specific calibration'}</p></Card>
  <Card kind="flow" title="Flow rate" description="Volumetric oil flow"><Reading value={p.flowLpm} unit="L/min"/><MiniSeries points={points('flowLpm')} unit="L/min" label="Recorded flow rate over time"/><p className="meter-footnote">Reported by the flow sensor</p></Card>
- <Card kind="cooling" title="Cooling" description="Temperature drop across the cooler"><Reading value={cool} unit="°C" places={3}/><Cooling p={p} stale={stale}/><p className="meter-footnote">Fan state only · no RPM inferred</p></Card>
+ <Card kind="particles" title="Particle count" description="14 µm channel"><Reading value={p.particleCount14PerMl} unit="particles/mL" places={1}/><MiniSeries points={points('particleCount14PerMl')} unit="particles/mL" label="Recorded 14 micrometre particle count"/><p className="meter-footnote">{numeric(p.particleCount14PerMl)?'Reported by particle sensor':'Awaiting calibrated particle sensor'}</p></Card>
  </div></section>;
 }
 export default memo(MeasurementDeck);
