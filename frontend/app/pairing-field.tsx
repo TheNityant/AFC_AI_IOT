@@ -9,6 +9,10 @@ export function normalizePairingCode(value: string) {
   return value.replace(/[ -]/g, '').toUpperCase();
 }
 
+export function isPairingCode(value: string) {
+  return pattern.test(normalizePairingCode(value));
+}
+
 export function pairingFromLocation() {
   const hash = new URLSearchParams(window.location.hash.slice(1));
   const candidate = hash.get('pair');
@@ -16,7 +20,7 @@ export function pairingFromLocation() {
     hash.delete('pair');
     const rest = hash.toString();
     window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search + (rest ? '#' + rest : ''));
-    if (pattern.test(normalizePairingCode(candidate))) storePairing(candidate);
+    if (isPairingCode(candidate)) storePairing(candidate);
   }
   return sessionStorage.getItem(key) ?? '';
 }

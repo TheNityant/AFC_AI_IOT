@@ -9,11 +9,13 @@ import Overview from './overview';
 import DashboardNav,{type DashboardView} from './dashboard-nav';
 import MachineAccess,{type Machine} from './machine-access';
 import SignIn from './sign-in';
+import GuestSignIn from './guest-sign-in';
 const Scientific=dynamic(()=>import('./scientific'),{loading:()=> <div className="panel">Loading scientific tools…</div>});
 const Archive=dynamic(()=>import('./archive'),{loading:()=> <div className="panel">Loading archive…</div>});
 const Readiness=dynamic(()=>import('./readiness'),{loading:()=> <div className="panel">Loading intelligence tools…</div>});
 const OilReplay=dynamic(()=>import('./oil-replay'));
 const pairingEnabled=process.env.NEXT_PUBLIC_AFC_MACHINE_PAIRING==='true';
+const guestEnabled=pairingEnabled&&process.env.NEXT_PUBLIC_AFC_GUEST_PAIRING==='true';
 const emptyPayload:Payload={};
 const url=process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
 const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim();
@@ -22,6 +24,8 @@ const authMisconfigured=!auth&&(Boolean(url||key)||process.env.NEXT_PUBLIC_VERCE
 export default function Home(){
  const [session,setSession]=useState<Session|null>(null);
  const [authReady,setAuthReady]=useState(!auth);
+ const [guestEntry,setGuestEntry]=useState(false);
+ const [manager,setManager]=useState(false);
  useEffect(()=>{
    if(!auth)return;
    const {data:{subscription}}=auth.auth.onAuthStateChange((_event,currentSession)=>{
@@ -32,8 +36,20 @@ export default function Home(){
  },[]);
  if(authMisconfigured || (pairingEnabled&&!auth))return <main className="login"><div className="loginPanel"><h1>Sign-in setup incomplete</h1><p>Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY for this deployment, then rebuild the site.</p></div></main>;
  if(!authReady)return <main className="login"><div className="loginPanel" role="status">Checking your session…</div></main>;
- if(auth&&!session)return <SignIn auth={auth.auth} pairing={pairingEnabled}/>;
- if(auth&&session&&pairingEnabled)return <MachineAccess key={session.user.id} client={auth} viewer={session.user.id}>
+ if(auth&&guestEnabled&&!manager&&(!session||guestEntry))return <GuestSignIn client={auth}
+   onBegin={()=>setGuestEntry(true)}
+   onComplete={()=>setGuestEntry(false)}
+   onManager={async()=>{
+     if(session?.user.is_anonymous){
+       const {error}=await auth.auth.signOut({scope:'local'});
+       if(error)throw error;
+     }
+     setGuestEntry(false);
+     setManager(true);
+   }}/>;
+ if(auth&&!session)return <SignIn auth={auth.auth} pairing={pairingEnabled}
+   onBack={guestEnabled?()=>setManager(false):undefined}/>;
+ if(auth&&session&&pairingEnabled)return <MachineAccess key={session.user.id} client={auth} viewer={session.user.id} guest={session.user.is_anonymous===true}>
    {(machine,controls,refresh)=><Dashboard key={machine.device_id+'-'+machine.cycle_id} session={session} machine={machine} controls={controls} onCycleChanged={refresh}/>}
  </MachineAccess>;
  return <Dashboard key={session?.user.id??'demo'} session={session}/>;
