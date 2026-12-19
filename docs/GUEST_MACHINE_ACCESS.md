@@ -1,25 +1,15 @@
-# Open an AFC machine without email
+# Operator onboarding with the machine QR
 
-Operators can enter a viewer code or scan its QR, then choose **Open machine**. This creates a Supabase guest session and validates the machine code. The guest grant is read-only, scoped to the machine, and expires after 24 hours. Signing out revokes the grants for that guest identity before the app clears the session. With migration 008, the same sticker works in a new browser and can be used again when a session ends.
+**One permanent machine QR or its printed nine-character code** is all the operator needs. Scanning creates a scoped anonymous Supabase session. If this machine has no current oil cycle, the same operator enters its machine name and the oil's manufacturer-rated service life in operating hours. There is no separate machine-manager email step.
 
-**Machine manager sign-in** keeps the existing email flow for installers and managers. Use an installer code with a permanent account to name the machine and start its first oil cycle. The guest flow cannot redeem installer codes, change oil cycles, or use legacy default-machine endpoints. Expired guest grants are denied by the API even if the guest still holds an active Supabase session.
+After physically replacing oil, the operator can select **Replace oil** in the dashboard, enter the new rated interval, and tick the replacement confirmation. The backend archives the previous cycle and starts a new one, so prior readings do not enter the current cycle's history.
 
-## Activate in this order
+## Deployment
 
-1. Apply [007_guest_machine_access.sql](../supabase/migrations/007_guest_machine_access.sql) in Supabase SQL Editor after onboarding migration 004. If Spring Boot uses the dedicated `afc_read_access` role, also apply [guest_reader.sql](../supabase/setup/guest_reader.sql) as DB administrator. These are one-time migrations. The SQL uses the signed Supabase `is_anonymous` claim and stores guest grants separately from durable machine membership.
-2. Deploy the updated Spring Boot API on EC2, using the current release procedure. A guest read needs the refreshed backend. [EC2 commands](EC2_AND_SUPABASE.md)
-3. In Supabase, open **Authentication → Sign In / Providers** and enable **Anonymous Sign-ins**. Keep existing protections and the regular email provider enabled for managers. Supabase applies its anonymous sign-up IP limit and AFC keeps the per-session pairing attempt limit. If your project already requires CAPTCHA on signup, guest sign-up needs a CAPTCHA token integration before activation.
-4. In AFC Vercel **Settings → Environment Variables**, set `NEXT_PUBLIC_AFC_GUEST_PAIRING=true` for Production. Keep `NEXT_PUBLIC_AFC_MACHINE_PAIRING=true` and the existing Supabase URL, publishable key and API origin. Redeploy.
-5. For a permanent sticker, apply [008_reusable_machine_sticker.sql](../supabase/migrations/008_reusable_machine_sticker.sql) after 007. The existing Spring Boot and frontend already use the pairing RPC, so this SQL change works without restarting EC2 or redeploying Vercel. In Supabase SQL Editor, issue the sticker once for the machine:
+Apply migrations 004, 007, 008, and then [009_operator_oil_setup.sql](../supabase/migrations/009_operator_oil_setup.sql) **in order**. For a hosted project with 008 already applied, run **009 only**, not 008 again. Migration 009 changes Supabase RPC permissions and does not require an EC2 Spring Boot restart. Deploy the updated frontend to display the setup form and remove the email-manager link. Keep Vercel flags NEXT_PUBLIC_AFC_MACHINE_PAIRING=true and NEXT_PUBLIC_AFC_GUEST_PAIRING=true, plus Supabase anonymous sign-in enabled.
 
-   ```sql
-   select public.afc_issue_machine_sticker_code('YOUR-MACHINE-UUID') as sticker_code;
-   ```
+Reuse the sticker you have already printed; it is valid until rotated or revoked. If the previous user signs out, the same sticker can be used again. Each session grant expires after 24 hours, but the sticker code does **not** expire. Avoid issuing another code merely to test: reissuing invalidates the old printed sticker.
 
-   Embed the returned code in `https://YOUR-AFC-HOST/#pair=STICKER-CODE` and print the same text below the QR. The code stays valid across scans until rotated or revoked. Anyone with a photo of an active sticker can get read-only access to that machine, so restrict its physical placement to the intended viewers. For remote viewers who should receive a temporary invitation, continue to use `afc_issue_pairing_code(machine, false)`.
+A temporary viewer invitation code stays read-only and cannot initialize or replace oil. Permanent sticker access is scoped to its machine and cannot write telemetry, issue new stickers, or change another machine's history. Oil-cycle write permissions are checked by the database, not just hidden in frontend UI.
 
-   To replace a lost or exposed sticker, run the issue query again and print the new code. Rotation invalidates the old code and revokes guest grants obtained through it. To disable the sticker without replacing it, run `select public.afc_revoke_machine_sticker_code('YOUR-MACHINE-UUID');`.
-
-6. Open an incognito browser, scan or type the sticker code, click **Open machine**, and confirm the correct dashboard opens without an email prompt. At the end of the demo, sign out to revoke the guest session's machine access.
-
-If no oil cycle is active for the machine, sign in as its manager and start the cycle before testing the guest dashboard. Signing out a guest does not delete telemetry or oil-cycle history.
+**Security limitation:** Anyone holding a photo/copy of the permanent sticker can view that machine and reset its oil cycle. Put stickers in an access-controlled area and rotate a leaked code. For unsupervised public machines, use an additional user-verification step rather than treating a visible sticker as sufficient authorization.
