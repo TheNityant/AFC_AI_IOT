@@ -41,9 +41,9 @@ function labelReading(part:Part,p:Payload):string{
 export default function HydraulicTwin({p,stale}:Props){
  const mount=useRef<HTMLDivElement>(null),data=useRef({p,stale}),running=useRef(true),api=useRef<{reset:()=>void;top:()=>void;focus:(part:Part)=>void}|null>(null);
  const [selected,setSelected]=useState<Part>('Hot sensor'),[paused,setPaused]=useState(false),[status,setStatus]=useState<'loading'|'ready'|'fallback'>('loading'),[labels,setLabels]=useState(true),[expanded,setExpanded]=useState(false),[touchActive,setTouchActive]=useState(false);
- const selectedRef=useRef<Part>('Hot sensor'),labelLayer=useRef<HTMLDivElement>(null),leaderLayer=useRef<SVGSVGElement>(null),dirty=useRef(true);
+ const selectedRef=useRef<Part>('Hot sensor'),showLabelsRef=useRef(true),labelLayer=useRef<HTMLDivElement>(null),leaderLayer=useRef<SVGSVGElement>(null),dirty=useRef(true);
  useEffect(()=>{selectedRef.current=selected;dirty.current=true},[selected]);
- useEffect(()=>{dirty.current=true},[labels,expanded]);
+ useEffect(()=>{showLabelsRef.current=labels;dirty.current=true},[labels,expanded]);
  useEffect(()=>{if(!expanded)return;const key=(e:KeyboardEvent)=>{if(e.key==='Escape'){setExpanded(false);setTouchActive(false)}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[expanded]);
  useEffect(()=>{data.current={p,stale};dirty.current=true},[p,stale]);
  useEffect(()=>{running.current=!paused;dirty.current=true},[paused]);
@@ -180,7 +180,7 @@ export default function HydraulicTwin({p,stale}:Props){
        el.style.left=x+'px';el.style.top=y+'px';el.style.visibility='visible';
        line.setAttribute('x1',String(ax));line.setAttribute('y1',String(ay));
        line.setAttribute('x2',String(x));line.setAttribute('y2',String(y-height));
-       line.style.visibility=labels || parts[i]===selectedRef.current ? 'visible' : 'hidden';
+       line.style.visibility=showLabelsRef.current || parts[i]===selectedRef.current ? 'visible' : 'hidden';
      }
    }
    dirty.current=false;renderer.render(scene,camera);renderer.domElement.dataset.frame='ready';
