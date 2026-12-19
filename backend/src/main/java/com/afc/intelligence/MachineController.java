@@ -132,7 +132,8 @@ class MachineController {
     }
 
     private LiveSource.OilCycle cycle(Jwt viewer, UUID machine, UUID requiredCycle) throws SQLException {
-        if (viewer == null || !source.member(machine, viewer.getSubject())) {
+        if (viewer == null || !(SecurityConfiguration.guest(viewer)
+                ? source.guestMember(machine, viewer.getSubject()) : source.member(machine, viewer.getSubject()))) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Machine membership required");
         }
         var active = source.currentCycle(machine).orElseThrow(

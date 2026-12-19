@@ -81,6 +81,9 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/demo/oil_replays.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/006_admin_oil_replay.sql
           psql -v ON_ERROR_STOP=1 -f supabase/setup/replay_admin_reader.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/007_guest_machine_access.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/setup/guest_reader.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/guest_machine_access.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/machine_pairing.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/legacy_oil_bridge.sql
       - name: Build production Dockerfile
@@ -113,6 +116,7 @@ jobs:
         working-directory: frontend
         env:
           NEXT_PUBLIC_AFC_MACHINE_PAIRING: "true"
+          NEXT_PUBLIC_AFC_GUEST_PAIRING: "true"
           NEXT_PUBLIC_API_ORIGIN: http://127.0.0.1:10000
           NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:8765
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-only-fake-public-key

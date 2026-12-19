@@ -13,6 +13,11 @@ import jakarta.servlet.DispatcherType;
 
 @Configuration
 class SecurityConfiguration {
+    static boolean guest(Jwt jwt) {
+        return Boolean.TRUE.equals(jwt.getClaims().get("is_anonymous"));
+    }
+
+
     @Bean
     UrlBasedCorsConfigurationSource corsConfigurationSource(@Value("${afc.origin}") String origin){
         CorsConfiguration c=new CorsConfiguration();c.setAllowedOrigins(List.of(origin));c.setAllowedMethods(List.of("GET","OPTIONS"));c.setAllowedHeaders(List.of("Authorization","Content-Type","Last-Event-ID"));
@@ -34,7 +39,7 @@ class SecurityConfiguration {
         return h.cors(c->c.configurationSource(corsConfigurationSource)).authorizeHttpRequests(a->a.dispatcherTypeMatchers(DispatcherType.ASYNC,DispatcherType.ERROR).permitAll().requestMatchers("/healthz").permitAll().requestMatchers("/api/v1/machines/**").authenticated().requestMatchers("/api/v1/**").access((auth,context)->{
             var authentication=auth.get();
             var principal=authentication==null?null:authentication.getPrincipal();
-            return new org.springframework.security.authorization.AuthorizationDecision(principal instanceof Jwt jwt && source.member(jwt.getSubject()));
+            return new org.springframework.security.authorization.AuthorizationDecision(principal instanceof Jwt jwt && !guest(jwt) && source.member(jwt.getSubject()));
         }).anyRequest().denyAll()).oauth2ResourceServer(o->o.jwt(j->{})).build();
     }
 }

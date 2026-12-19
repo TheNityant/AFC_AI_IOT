@@ -155,5 +155,18 @@ class LiveSource {
             try(ResultSet r=p.executeQuery()){return r.next();}
         }catch(Exception e){return false;}
     }
+    boolean guestMember(UUID machine, String viewer) {
+        String sql = "select 1 from public.machine_guest_members where device_id=? and user_id=? and expires_at>now()";
+        try (var connection = pool.getConnection(); var query = connection.prepareStatement(sql)) {
+            query.setObject(1, machine);
+            query.setObject(2, UUID.fromString(viewer));
+            query.setQueryTimeout(3);
+            try (var row = query.executeQuery()) {
+                return row.next();
+            }
+        } catch (SQLException | IllegalArgumentException failure) {
+            return false;
+        }
+    }
     @PreDestroy void close(){pool.close();}
 }

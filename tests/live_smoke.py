@@ -87,3 +87,15 @@ code,body,_=call(scoped+'/oil-replay',tokens['member'])
 bad_source=subprocess.check_output(['psql','-At','-c',"select fps_temp from public.oil_replay_bad_worsening where sequence=1"],text=True)
 assert code==200 and json.loads(body)['points'][0]['predictedOhOd']==float(bad_source)
 print('PASS: machine membership, active oil cycle, replay cadence and SQL-to-private-inference data flow')
+
+
+guest='10000000-0000-0000-0000-000000000222'
+guest_api=tokens['guest']
+assert call(scoped+'/telemetry',guest_api)[0]==403
+subprocess.run(['psql','-v','ON_ERROR_STOP=1','-c',f"insert into auth.users(id) values ('{guest}'); insert into public.machine_guest_members(device_id,user_id,expires_at) values ('{machine}','{guest}',now()+interval '1 hour')"],check=True)
+assert call(scoped+'/telemetry',guest_api)[0]==200
+assert call('/api/v1/machines/20000000-0000-0000-0000-000000000002/telemetry',guest_api)[0]==403
+assert call('/api/v1/telemetry/history',guest_api)[0]==403
+subprocess.run(['psql','-v','ON_ERROR_STOP=1','-c',f"update public.machine_guest_members set expires_at=now()-interval '1 minute' where user_id='{guest}'"],check=True)
+assert call(scoped+'/telemetry',guest_api)[0]==403
+print('PASS: guest telemetry requires an unexpired grant to the requested machine')

@@ -3,7 +3,8 @@ import {chromium} from 'playwright';
 import {readFileSync,mkdirSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
-const token=JSON.parse(readFileSync('/tmp/afc-ci-tokens.json','utf8')).memberEC;
+const tokens=JSON.parse(readFileSync('/tmp/afc-ci-tokens.json','utf8'));
+const token=tokens.memberEC;
 const claims=JSON.parse(Buffer.from(token.split('.')[1],'base64url').toString());
 const user={id:claims.sub,aud:'authenticated',role:'authenticated',email:'viewer@example.invalid',app_metadata:{},user_metadata:{},created_at:new Date().toISOString()};
 const session={access_token:token,token_type:'bearer',expires_in:600,expires_at:claims.exp,refresh_token:'ci-only-unused-refresh',user};
@@ -65,6 +66,7 @@ try{
   return route.fulfill({json:next,headers:authHeaders});
  });
  await page.goto('http://127.0.0.1:3000/#pair='+pairingCode);
+ await page.getByRole('button',{name:'Machine manager sign-in'}).click();
  await page.getByRole('heading',{name:'Access your unit'}).waitFor();
  await page.waitForFunction(code=>document.querySelector('input[placeholder="ABC-123-XYZ"]')?.value===code,pairingCode);
  await page.getByLabel('Email',{exact:true}).fill(user.email);
@@ -176,6 +178,44 @@ try{
  await page.getByRole('dialog',{name:'Dashboard menu'}).getByRole('button',{name:'Predictive maintenance'}).click();
  await page.getByRole('button',{name:'Run model replay'}).click();
  await page.getByRole('status').filter({hasText:'30 model scores'}).waitFor({timeout:20000});
+ const guestPage=await browser.newPage({viewport:{width:390,height:844}});
+ guestPage.on('pageerror',e=>errors.push(e.message));
+ const guestClaims=JSON.parse(Buffer.from(tokens.guest.split('.')[1],'base64url').toString());
+ const guestUser={...user,id:guestClaims.sub,is_anonymous:true,email:undefined};
+ const guestSession={...session,user:guestUser,access_token:tokens.guest,expires_at:guestClaims.exp};
+ const viewerCode=sql("select public.afc_issue_pairing_code('"+machine+"',false)");
+ let guestSignups=0;
+ await guestPage.route('http://127.0.0.1:8765/auth/v1/signup',async route=>{
+  if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:authHeaders});
+  assert.equal(route.request().postDataJSON().email,undefined);
+  guestSignups++;
+  return route.fulfill({json:guestSession,headers:authHeaders});
+ });
+ await guestPage.route('http://127.0.0.1:8765/rest/v1/rpc/**',async route=>{
+  if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:authHeaders});
+  const method=new URL(route.request().url()).pathname.split('/').at(-1);
+  const prefix="set local role authenticated; set local \"request.jwt.claim.sub\" = '"+guestClaims.sub+"'; set local \"request.jwt.claims\" = '{\"is_anonymous\":true}'; ";
+  if(method==='afc_redeem_pairing_code'){
+   assert.equal(route.request().postDataJSON().pair_code,viewerCode.replaceAll('-',''));
+   const id=sql(prefix+"select public.afc_redeem_pairing_code('"+viewerCode+"')");
+   return route.fulfill({json:id,headers:authHeaders});
+  }
+  assert.equal(method,'afc_list_machines');
+  const rows=sql(prefix+"select coalesce(json_agg(t),'[]') from public.afc_list_machines() t");
+  return route.fulfill({json:JSON.parse(rows),headers:authHeaders});
+ });
+ insert(5,62.12);
+ await guestPage.goto('http://127.0.0.1:3000/#pair='+viewerCode);
+ await guestPage.getByRole('heading',{name:'Open a machine'}).waitFor();
+ assert.equal(await guestPage.getByLabel('Email',{exact:true}).count(),0);
+ await guestPage.getByRole('button',{name:'Open machine',exact:true}).click();
+ await guestPage.locator('.v2-hero-value').filter({hasText:'62.12'}).waitFor({timeout:20000});
+ assert.equal(guestSignups,1);
+ assert.equal(await guestPage.getByRole('button',{name:'Change oil',exact:true}).count(),0);
+ await guestPage.reload();
+ await guestPage.getByRole('button',{name:'Bench rig fresh oil · Switch machine'}).waitFor({timeout:15000});
+ assert.equal(guestSignups,1);
+ await guestPage.close();
  assert.deepEqual(errors,[]);
  console.log('PASS: production Next app, auth gate, QR deep link, SQL pairing, oil-cycle isolation, machine telemetry, replay and responsive navigation');
 }finally{await browser.close()}

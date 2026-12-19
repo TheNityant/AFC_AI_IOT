@@ -2,7 +2,7 @@
 
 import {useCallback, useEffect, useState, type FormEvent, type ReactNode} from 'react';
 import type {SupabaseClient} from '@supabase/supabase-js';
-import PairingField, {normalizePairingCode, pairingFromLocation, storePairing} from './pairing-field';
+import PairingField, {isPairingCode, normalizePairingCode, pairingFromLocation, storePairing} from './pairing-field';
 
 export type Machine = {
   device_id: string;
@@ -47,9 +47,10 @@ function OilSetup({machine, save, cancel}: {
   </form>;
 }
 
-export default function MachineAccess({client, viewer, children}: {
+export default function MachineAccess({client, viewer, guest, children}: {
   client: SupabaseClient;
   viewer: string;
+  guest: boolean;
   children: (machine: Machine, controls: ReactNode, refresh: () => void) => ReactNode;
 }) {
   const store = 'afc-machine-' + viewer;
@@ -92,7 +93,7 @@ export default function MachineAccess({client, viewer, children}: {
     try {
       const {data, error: failure} = await client.rpc('afc_redeem_pairing_code', {pair_code: normalizePairingCode(code)});
       if (failure) throw new Error(failure.message);
-      if (!data) throw new Error('This code is invalid, expired, already used, or temporarily rate limited.');
+      if (!data) throw new Error(guest ? 'Use a valid, unused viewer code.' : 'This code is invalid, expired, already used, or temporarily rate limited.');
       storePairing('');
       setCode('');
       await reload();
@@ -105,7 +106,11 @@ export default function MachineAccess({client, viewer, children}: {
   }
 
   async function signOut() {
-    const {error: failure} = await client.auth.signOut();
+    if (guest) {
+      const {error} = await client.rpc('afc_leave_guest_machines');
+      if (error) throw new Error(error.message);
+    }
+    const {error: failure} = await client.auth.signOut({scope:'local'});
     if (failure) throw new Error(failure.message);
     localStorage.removeItem(store);
     storePairing('');
@@ -143,12 +148,13 @@ export default function MachineAccess({client, viewer, children}: {
     {(!machine || showPicker || !machine.can_manage) && <>
       <h1>Your machines</h1>
       {list === null && !error && <p role="status">Loading machines…</p>}
+      {guest && list?.length === 0 && <p>Enter a new viewer code to open a machine.</p>}
       {machine && !machine.cycle_id && !machine.can_manage && <p>Ask the machine manager to start its first oil cycle.</p>}
       {list?.map(item => <button className="machine-choice" key={item.device_id}
         onClick={() => choose(item.device_id)}>{item.name}{item.cycle_id ? ' · ' + item.rated_hours + ' h rated' : ' · Setup pending'}</button>)}
       <form onSubmit={pair}>
         <PairingField value={code} onChange={value => {setCode(value);storePairing(value);}} disabled={busy}/>
-        <button type="submit" disabled={busy || normalizePairingCode(code).length !== 9}>{busy ? 'Pairing…' : 'Pair machine'}</button>
+        <button type="submit" disabled={busy || !isPairingCode(code)}>{busy ? 'Pairing…' : 'Pair machine'}</button>
       </form>
     </>}
     <button className="machine-logout" onClick={logout}>Sign out</button>

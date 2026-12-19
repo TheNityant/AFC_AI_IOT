@@ -2,7 +2,7 @@ import {useEffect, useState, type FormEvent} from 'react';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import PairingField, {pairingFromLocation, storePairing} from './pairing-field';
 
-export default function SignIn({auth, pairing = false}: {auth: SupabaseClient['auth']; pairing?: boolean}) {
+export default function SignIn({auth, pairing = false, onBack}: {auth: SupabaseClient['auth']; pairing?: boolean; onBack?: () => void}) {
   const [pairCode, setPairCode] = useState('');
   useEffect(() => {
     if (pairing) setPairCode(pairingFromLocation());
@@ -80,6 +80,7 @@ export default function SignIn({auth, pairing = false}: {auth: SupabaseClient['a
           <p><button type="button" onClick={changeEmail} disabled={pending}>Use another email</button></p>
         )}
         {message && <p role="alert">{message}</p>}
+        {onBack && <button className="machine-logout" type="button" onClick={onBack} disabled={pending}>Use a machine code</button>}
       </div>
     </main>
   );
