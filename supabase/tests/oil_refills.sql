@@ -22,15 +22,15 @@ begin
  if public.afc_redeem_pairing_code(current_setting('afc.refill_sticker')) is distinct from machine then
     raise exception 'Cannot pair sticker for refill'; end if;
  cycle:=public.afc_start_oil_cycle(machine,'Refill test',500,null);
- select started_at into started from public.machine_oil_cycles where id=cycle;
+ select started_at into started from public.afc_list_machines() where device_id=machine;
  perform set_config('afc.refill_cycle',cycle::text,true);
  refill:=public.afc_record_oil_refill(machine,cycle,0.750,'Topped up reservoir');
  if refill is null then raise exception 'Refill ID missing'; end if;
  if not exists(select 1 from public.afc_list_oil_refills(machine)
                where id=refill and volume_liters=0.750 and note='Topped up reservoir') then
     raise exception 'Refill history not returned'; end if;
- if not exists(select 1 from public.machine_oil_cycles
-               where id=cycle and ended_at is null and rated_hours=500 and started_at=started) then
+ if not exists(select 1 from public.afc_list_machines()
+               where device_id=machine and cycle_id=cycle and rated_hours=500 and started_at=started) then
     raise exception 'Refill unexpectedly reset current oil cycle'; end if;
  begin
     perform public.afc_record_oil_refill(machine,cycle,-1,null);
