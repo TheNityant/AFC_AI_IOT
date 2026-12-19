@@ -20,7 +20,7 @@ function description(part:Part,p:Payload):[string,string]{
  case 'Flow meter':return ['Flow meter','Reported volumetric flow: '+fmt(p.flowLpm,4)+' L/min'];
  case 'Hot sensor':return ['Hot-oil PT100 · T1',fmt(p.hotC,2)+' °C'];
  case 'P1 pressure':return ['Upstream pressure · P1',fmt(p.p1Bar,4)+' bar'];
- case 'Viscosity branch':return ['Capillary viscosity section','Viscosity '+fmt(p.viscosityMpaS,4)+' mPa·s · P1 / P2 pressure differential'];
+ case 'Viscosity branch':return ['Capillary measurement','Viscosity '+fmt(p.viscosityMpaS,4)+' mPa·s · P1 / P2 pressure differential'];
  case 'T2 capillary':return ['Capillary temperature · T2',fmt(p.viscosityC,2)+' °C'];
  case 'P2 pressure':return ['Downstream pressure · P2',fmt(p.p2Bar,4)+' bar'];
  case 'Return sensor':return ['Return-line temperature · T3 (schematic)',fmt(p.coldC,2)+' °C'];
