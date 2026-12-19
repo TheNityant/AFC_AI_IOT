@@ -70,6 +70,7 @@ assert call(scoped+'/telemetry',tokens['member'])[0]==409
 subprocess.run(['psql','-v','ON_ERROR_STOP=1','-c',f"insert into public.machine_oil_cycles(device_id,rated_hours,started_at) select '{machine}',500,sampled_at from public.telemetry_samples where device_id='{machine}' and sequence=2"],check=True)
 code,body,_=call(scoped+'/telemetry',tokens['member'])
 assert code==200 and [s['payload']['hotC'] for s in json.loads(body)]==[59.25],(code,body)
+assert call(scoped+'/telemetry?cycleId=20000000-0000-0000-0000-000000000999',tokens['member'])[0]==409
 assert call(scoped+'/range?'+urlencode({'from':q['from'],'to':q['to']}),tokens['member'])[0]==200
 assert call(scoped+'/oil-replay?scenario=good_stable',tokens['nonmember'])[0]==403
 code,body,_=call(scoped+'/oil-replay?scenario=good_stable',tokens['member'])

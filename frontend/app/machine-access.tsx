@@ -50,7 +50,7 @@ function OilSetup({machine, save, cancel}: {
 export default function MachineAccess({client, viewer, children}: {
   client: SupabaseClient;
   viewer: string;
-  children: (machine: Machine, controls: ReactNode) => ReactNode;
+  children: (machine: Machine, controls: ReactNode, refresh: () => void) => ReactNode;
 }) {
   const store = 'afc-machine-' + viewer;
   const [list, setList] = useState<Machine[] | null>(null);
@@ -115,13 +115,17 @@ export default function MachineAccess({client, viewer, children}: {
     void signOut().catch(failure => {setError(failure.message);setShowPicker(true);});
   }
 
+  const refresh = useCallback(() => {
+    void reload().catch(failure => {setError(failure.message);setShowPicker(true);});
+  }, [reload]);
+
   const machine = list?.find(item => item.device_id === selected);
   if (machine?.cycle_id && !settingUp && !showPicker) {
     return children(machine, <div className="machine-controls">
       <button onClick={() => setShowPicker(true)}>{machine.name} · Switch machine</button>
       {machine.can_manage && <button onClick={() => setSettingUp(true)}>Change oil</button>}
       <button onClick={logout}>Sign out</button>
-    </div>);
+    </div>, refresh);
   }
 
   return <main className="login"><div className="loginPanel machine-panel">

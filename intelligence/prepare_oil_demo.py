@@ -59,5 +59,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--cleaned", type=Path, help="Optional local CSV of usable features and measured target")
     args = parser.parse_args()
-    args.output.write_text("\n".join(seed(prepare(args.input))) + "\n", encoding="utf-8")
+    data = prepare(args.input)
+    args.output.write_text("\n".join(seed(data)) + "\n", encoding="utf-8")
+    if args.cleaned:
+        data.assign(csv_row=data.index + 2).to_csv(args.cleaned, index=False)

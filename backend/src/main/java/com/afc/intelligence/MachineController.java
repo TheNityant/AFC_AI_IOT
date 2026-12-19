@@ -54,8 +54,8 @@ class MachineController {
 
     @GetMapping("/telemetry")
     ResponseEntity<List<Sample>> telemetry(@AuthenticationPrincipal Jwt viewer, @PathVariable UUID machine,
-                                           @RequestParam(required=false) Long after) throws SQLException {
-        var cycle = cycle(viewer, machine);
+                                           @RequestParam(required=false) Long after, @RequestParam(required=false) UUID cycleId) throws SQLException {
+        var cycle = cycle(viewer, machine, cycleId);
         if (after != null && after < 0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid cursor");
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
             .body(source.machineTail(machine, cycle.startedAt(), after));
@@ -64,8 +64,9 @@ class MachineController {
     @GetMapping("/range")
     ResponseEntity<HistoryService.Page> range(@AuthenticationPrincipal Jwt viewer, @PathVariable UUID machine,
         @RequestParam String from, @RequestParam String to, @RequestParam(required=false) String beforeTime,
-        @RequestParam(required=false) Long beforeId, @RequestParam(defaultValue="500") int limit) throws SQLException {
-        var cycle = cycle(viewer, machine);
+        @RequestParam(required=false) Long beforeId, @RequestParam(defaultValue="500") int limit,
+        @RequestParam(required=false) UUID cycleId) throws SQLException {
+        var cycle = cycle(viewer, machine, cycleId);
         var start = HistoryController.instant(from);
         var end = HistoryController.instant(to);
         var before = beforeTime == null ? null : HistoryController.instant(beforeTime);
@@ -82,8 +83,8 @@ class MachineController {
 
     @GetMapping("/oil-replay")
     ResponseEntity<Replay> replay(@AuthenticationPrincipal Jwt viewer, @PathVariable UUID machine,
-                                  @RequestParam Scenario scenario) throws SQLException {
-        var cycle = cycle(viewer, machine);
+                                  @RequestParam Scenario scenario, @RequestParam(required=false) UUID cycleId) throws SQLException {
+        var cycle = cycle(viewer, machine, cycleId);
         if (!replayEnabled || origin.isBlank() || token.isBlank()) throw unavailable("Oil replay disabled");
         var sourceRows = source.replayRows(scenario.name());
         if (sourceRows.size() != 50) throw unavailable("Oil replay data is incomplete");
@@ -132,12 +133,16 @@ class MachineController {
         }
     }
 
-    private LiveSource.OilCycle cycle(Jwt viewer, UUID machine) throws SQLException {
+    private LiveSource.OilCycle cycle(Jwt viewer, UUID machine, UUID requiredCycle) throws SQLException {
         if (viewer == null || !source.member(machine, viewer.getSubject())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Machine membership required");
         }
-        return source.currentCycle(machine).orElseThrow(
+        var active = source.currentCycle(machine).orElseThrow(
             () -> new ResponseStatusException(HttpStatus.CONFLICT, "Start an oil cycle first"));
+        if (requiredCycle != null && !requiredCycle.equals(active.id())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Oil cycle changed");
+        }
+        return active;
     }
 
     private static double number(JsonNode value) {

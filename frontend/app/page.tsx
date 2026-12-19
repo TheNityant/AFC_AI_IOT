@@ -34,17 +34,18 @@ export default function Home(){
  if(!authReady)return <main className="login"><div className="loginPanel" role="status">Checking your session…</div></main>;
  if(auth&&!session)return <SignIn auth={auth.auth} pairing={pairingEnabled}/>;
  if(auth&&session&&pairingEnabled)return <MachineAccess key={session.user.id} client={auth} viewer={session.user.id}>
-   {(machine,controls)=><Dashboard key={machine.device_id+'-'+machine.cycle_id} session={session} machine={machine} controls={controls}/>}
+   {(machine,controls,refresh)=><Dashboard key={machine.device_id+'-'+machine.cycle_id} session={session} machine={machine} controls={controls} onCycleChanged={refresh}/>}
  </MachineAccess>;
  return <Dashboard key={session?.user.id??'demo'} session={session}/>;
 }
 
-function Dashboard({session,machine,controls}:{session:Session|null;machine?:Machine;controls?:ReactNode}){
+function Dashboard({session,machine,controls,onCycleChanged}:{session:Session|null;machine?:Machine;controls?:ReactNode;onCycleChanged?:()=>void}){
  const [samples,setSamples]=useState<Sample[]>([]),[connected,setConnected]=useState(false),[now,setNow]=useState(0),[mode,setMode]=useState<DashboardView>('overview');
  const [theme,setTheme]=useState<'dark'|'light'>('light');
  const [preview,setPreview]=useState<ThermalPreview>('auto');
  const [menuOpen,setMenuOpen]=useState(false),[compactNav,setCompactNav]=useState(false);
  const machineId=machine?.device_id;
+ const cycleId=machine?.cycle_id;
  useEffect(()=>{try{const saved=localStorage.getItem('afc-theme');if(saved==='dark'||saved==='light')setTheme(saved)}catch{}},[]);
  function toggleTheme(){const next=theme==='dark'?'light':'dark';setTheme(next);try{localStorage.setItem('afc-theme',next)}catch{}}
  useEffect(()=>{setNow(Date.now());const timer=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(timer)},[]);
@@ -71,8 +72,15 @@ function Dashboard({session,machine,controls}:{session:Session|null;machine?:Mac
      let after:number|undefined;
      while(!cancelled){
        try {
-         const query=after===undefined?'':'?after='+after;
-         const reply=await fetch(API+'/api/v1/machines/'+id+'/telemetry'+query,{headers,signal:ac.signal,cache:'no-store'});
+         const query=new URLSearchParams(cycleId?{cycleId}:{});
+         if(after!==undefined)query.set('after',String(after));
+         const reply=await fetch(API+'/api/v1/machines/'+id+'/telemetry?'+query,{headers,signal:ac.signal,cache:'no-store'});
+         if(reply.status===409&&!cancelled){
+           setSamples([]);
+           setConnected(false);
+           onCycleChanged?.();
+           return;
+         }
          if(!reply.ok)throw Error('Machine telemetry unavailable ('+reply.status+')');
          const rows=await reply.json() as Sample[];
          if(cancelled)return;
@@ -88,7 +96,7 @@ function Dashboard({session,machine,controls}:{session:Session|null;machine?:Mac
    if(machineId)void pollMachine(machineId);
    else void connect();
    return()=>{cancelled=true;ac.abort()};
- },[token,machineId]);
+ },[token,machineId,cycleId,onCycleChanged]);
  const latest=samples.at(-1),p:Payload=latest?.payload??emptyPayload;
  const age=latest&&now?Math.max(0,(now-Date.parse(latest.sampledAt))/1000):null;
  const stale=!connected||age===null||age>5;
@@ -106,7 +114,7 @@ function Dashboard({session,machine,controls}:{session:Session|null;machine?:Mac
  {controls}
  <div className="workspace-heading"><div className="workspace-title"><h1>{mode==='overview'?'System overview':mode==='scientific'?'Measurements and history':'Maintenance readiness'}</h1><p>{mode==='overview'?'Hydraulic oil monitoring':mode==='scientific'?'Live and archived telemetry':machine?'Experimental oil model replay':'Model qualification and data availability'}</p></div><div className="workspace-tools">{mode==='overview'&&<label className="appearance-control"><span>Thermal colors</span><select aria-label="Thermal color preview" value={preview} onChange={e=>setPreview(e.target.value as ThermalPreview)}><option value="auto">Follow readings</option><option value="cool">Cool preview</option><option value="warm">Warm preview</option></select></label>}<div className="source"><Radio size={14} aria-hidden="true"/>{latest?.source==='simulated'?'SIMULATED TELEMETRY · NOT PHYSICAL READINGS':latest?.source==='measured'?'MEASURED SOURCE · calibration not independently verified':'AWAITING TELEMETRY'} {latest&&' / '+latest.deviceId.slice(0,8)}</div></div></div>
  {mode==='overview'&&preview!=='auto'&&<div className="preview-notice" role="status">Color preview only — readings and equipment status are unchanged. <button onClick={()=>setPreview('auto')}>Return to live colors</button></div>}
- {mode==='overview'?<Overview p={p} recent={recent} stale={stale} rate={rate} condition={condition}/>:mode==='scientific'?<><Scientific samples={samples}/><Archive token={token} machine={machineId}/></>:machine&&token?<OilReplay machine={machine.device_id} ratedHours={machine.rated_hours!} token={token}/>:<Readiness token={token}/>}
+ {mode==='overview'?<Overview p={p} recent={recent} stale={stale} rate={rate} condition={condition}/>:mode==='scientific'?<><Scientific samples={samples}/><Archive token={token} machine={machineId} cycleId={cycleId??undefined}/></>:machine&&token?<OilReplay cycleId={cycleId!} machine={machine.device_id} ratedHours={machine.rated_hours!} token={token}/>:<Readiness token={token}/>}
 
  <footer><ShieldCheck size={14} aria-hidden="true"/> {stale?'Values may be outdated. ':''}Read-only monitoring. Display precision does not establish sensor accuracy.</footer></div></main>
 }

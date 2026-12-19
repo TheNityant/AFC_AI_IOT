@@ -19,7 +19,7 @@ type Replay = {
   points: {operatingHours: number; csvRow: number; predictedOhOd: number; relativeDegradationPercent: number}[];
 };
 
-export default function OilReplay({machine, ratedHours, token}: {machine: string; ratedHours: number; token: string}) {
+export default function OilReplay({machine, cycleId, ratedHours, token}: {machine: string; cycleId: string; ratedHours: number; token: string}) {
   const [scenario, setScenario] = useState<Scenario>('good_stable');
   const [result, setResult] = useState<Replay | null>(null);
   const [busy, setBusy] = useState(false);
@@ -54,7 +54,7 @@ export default function OilReplay({machine, ratedHours, token}: {machine: string
     const request = new AbortController();
     active.current = request;
     try {
-      const response = await fetch(API + '/api/v1/machines/' + machine + '/oil-replay?scenario=' + encodeURIComponent(scenario), {
+      const response = await fetch(API + '/api/v1/machines/' + machine + '/oil-replay?' + new URLSearchParams({scenario, cycleId}), {
         cache: 'no-store', headers: {Authorization: 'Bearer ' + token}, signal: request.signal,
       });
       if (!response.ok) throw new Error(response.status === 503 ? 'Oil model or replay data unavailable.' : 'Replay request failed (' + response.status + ').');

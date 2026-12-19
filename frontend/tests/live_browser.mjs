@@ -27,7 +27,7 @@ try{
  const authHeaders={
   'Access-Control-Allow-Origin':'http://127.0.0.1:3000',
   'Access-Control-Allow-Methods':'POST, OPTIONS',
-  'Access-Control-Allow-Headers':'apikey, authorization, content-type, x-client-info, x-supabase-api-version',
+  'Access-Control-Allow-Headers':'apikey, authorization, content-type, x-client-info, x-supabase-api-version, accept-profile, content-profile, prefer',
  };
  await page.route('http://127.0.0.1:8765/auth/v1/otp?**',async route=>{
   if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:authHeaders});

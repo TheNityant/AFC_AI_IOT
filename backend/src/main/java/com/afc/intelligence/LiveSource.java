@@ -89,17 +89,17 @@ class LiveSource {
     }
 
     boolean ready(){long last=lastSuccessfulRefresh;return last!=0 && System.nanoTime()-last<java.util.concurrent.TimeUnit.SECONDS.toNanos(10);}
-    record OilCycle(Instant startedAt, int ratedHours) {}
+    record OilCycle(UUID id, Instant startedAt, int ratedHours) {}
     record ReplayRow(int sequence, int csvRow, Map<String, Double> features) {}
 
     Optional<OilCycle> currentCycle(UUID selected) throws SQLException {
-        String sql = "select started_at, rated_hours from public.machine_oil_cycles where device_id=? and ended_at is null";
+        String sql = "select id, started_at, rated_hours from public.machine_oil_cycles where device_id=? and ended_at is null";
         try (var connection = pool.getConnection(); var query = connection.prepareStatement(sql)) {
             query.setObject(1, selected);
             query.setQueryTimeout(3);
             try (var rows = query.executeQuery()) {
                 if (!rows.next()) return Optional.empty();
-                return Optional.of(new OilCycle(rows.getTimestamp("started_at").toInstant(), rows.getInt("rated_hours")));
+                return Optional.of(new OilCycle(rows.getObject("id", UUID.class), rows.getTimestamp("started_at").toInstant(), rows.getInt("rated_hours")));
             }
         }
     }

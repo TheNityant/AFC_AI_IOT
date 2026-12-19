@@ -4,7 +4,7 @@ import {API,Sample} from '../lib/telemetry';
 import Scientific from './scientific';
 type Cursor={sampledAt:string;id:number};
 type Page={samples:Sample[];nextCursor:Cursor|null;storage:string};
-export default function Archive({token,machine}:{token?:string;machine?:string}){
+export default function Archive({token,machine,cycleId}:{token?:string;machine?:string;cycleId?:string}){
  const [hours,setHours]=useState('1'),[page,setPage]=useState<Page|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const bounds=useRef<{from:string;to:string}|null>(null),active=useRef<AbortController|null>(null);
  useEffect(()=>()=>active.current?.abort(),[]);
@@ -13,6 +13,7 @@ export default function Archive({token,machine}:{token?:string;machine?:string})
   if(!older){const to=new Date();bounds.current={to:to.toISOString(),from:new Date(to.getTime()-Number(hours)*3600000).toISOString()};}
   if(!bounds.current)return;
   const q=new URLSearchParams({...bounds.current,limit:'500'});
+  if(cycleId)q.set('cycleId',cycleId);
   if(older&&page?.nextCursor){q.set('beforeTime',page.nextCursor.sampledAt);q.set('beforeId',String(page.nextCursor.id));}
   setBusy(true);setError('');
   try{const res=await fetch(API+(machine?'/api/v1/machines/'+machine+'/range':'/api/v1/telemetry/range')+'?'+q,{cache:'no-store',headers:token?{Authorization:'Bearer '+token}:{},signal:ac.signal});
