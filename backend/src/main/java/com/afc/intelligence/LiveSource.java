@@ -127,11 +127,12 @@ class LiveSource {
         }
     }
 
-    List<ReplayRow> replayRows(String scenario) throws SQLException {
+    List<ReplayRow> replayRows(UUID machine) throws SQLException {
         String sql = "select sequence,csv_row,fps_temp,fps_v,icm_rh,icm_pc14 "
-            + "from public.oil_demo_replays where scenario=? order by sequence";
+            + "from public.oil_demo_replays where scenario=(select scenario from public.machine_oil_replay_selection "
+            + "where device_id=?) order by sequence";
         try (var connection = pool.getConnection(); var query = connection.prepareStatement(sql)) {
-            query.setString(1, scenario);
+            query.setObject(1, machine);
             query.setQueryTimeout(3);
             var result = new ArrayList<ReplayRow>();
             try (var rows = query.executeQuery()) {

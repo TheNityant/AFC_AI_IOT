@@ -72,11 +72,18 @@ code,body,_=call(scoped+'/telemetry',tokens['member'])
 assert code==200 and [s['payload']['hotC'] for s in json.loads(body)]==[59.25],(code,body)
 assert call(scoped+'/telemetry?cycleId=20000000-0000-0000-0000-000000000999',tokens['member'])[0]==409
 assert call(scoped+'/range?'+urlencode({'from':q['from'],'to':q['to']}),tokens['member'])[0]==200
-assert call(scoped+'/oil-replay?scenario=good_stable',tokens['nonmember'])[0]==403
-code,body,_=call(scoped+'/oil-replay?scenario=good_stable',tokens['member'])
+assert call(scoped+'/oil-replay',tokens['nonmember'])[0]==403
+assert call(scoped+'/oil-replay',tokens['member'])[0]==503
+subprocess.run(['psql','-v','ON_ERROR_STOP=1','-c',f"select public.afc_select_oil_replay('{machine}','good_stable')"],check=True)
+code,body,_=call(scoped+'/oil-replay?scenario=bad_worsening',tokens['member'])
 replay=json.loads(body)
 assert code==200 and len(replay['points'])==50 and replay['checkpointHours']==10,(code,replay)
 assert replay['points'][0]['operatingHours']==10 and replay['points'][-1]['operatingHours']==500
 first_source=subprocess.check_output(['psql','-At','-c',"select fps_temp from public.oil_replay_good_stable where sequence=1"],text=True)
 assert replay['points'][0]['predictedOhOd']==float(first_source)
+assert 'scenario' not in replay and 'csvRow' not in replay['points'][0]
+subprocess.run(['psql','-v','ON_ERROR_STOP=1','-c',f"select public.afc_select_oil_replay('{machine}','bad_worsening')"],check=True)
+code,body,_=call(scoped+'/oil-replay',tokens['member'])
+bad_source=subprocess.check_output(['psql','-At','-c',"select fps_temp from public.oil_replay_bad_worsening where sequence=1"],text=True)
+assert code==200 and json.loads(body)['points'][0]['predictedOhOd']==float(bad_source)
 print('PASS: machine membership, active oil cycle, replay cadence and SQL-to-private-inference data flow')
