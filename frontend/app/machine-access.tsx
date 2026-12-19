@@ -93,7 +93,7 @@ export default function MachineAccess({client, viewer, guest, children}: {
     try {
       const {data, error: failure} = await client.rpc('afc_redeem_pairing_code', {pair_code: normalizePairingCode(code)});
       if (failure) throw new Error(failure.message);
-      if (!data) throw new Error(guest ? 'Use a valid, unused viewer code.' : 'This code is invalid, expired, already used, or temporarily rate limited.');
+      if (!data) throw new Error(guest ? 'Use a valid viewer code.' : 'This code is invalid, expired, already used, or temporarily rate limited.');
       storePairing('');
       setCode('');
       await reload();

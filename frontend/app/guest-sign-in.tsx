@@ -37,7 +37,7 @@ export default function GuestSignIn({client, onBegin, onComplete, onManager}: {
       if (!current?.user.is_anonymous) throw new Error('Guest sign-in is unavailable.');
       const {data, error} = await client.rpc('afc_redeem_pairing_code', {pair_code: normalizePairingCode(code)});
       if (error) throw error;
-      if (!data) throw new Error('Use a valid, unused viewer code. Installer codes require manager sign-in.');
+      if (!data) throw new Error('Use a valid viewer code. Installer codes require manager sign-in.');
       localStorage.setItem('afc-machine-' + current.user.id, data as string);
       storePairing('');
       onComplete();
