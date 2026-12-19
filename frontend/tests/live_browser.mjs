@@ -213,8 +213,32 @@ try{
  await page.getByText('AWAITING TELEMETRY',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Open dashboard menu'}).click();
  await page.getByRole('dialog',{name:'Dashboard menu'}).getByRole('button',{name:'Predictive maintenance'}).click();
+ await page.locator('.replay-process-idle').waitFor();
+ assert.equal(await page.locator('.replay-process-step').count(),4);
+ const replayPath=/\/api\/v1\/machines\/[^/]+\/oil-replay/;
+ await page.route(replayPath,async route=>{
+   if(route.request().method()!=='GET')return route.continue();
+   await new Promise(resolve=>setTimeout(resolve,1100));
+   return route.continue();
+ });
  await page.getByRole('button',{name:'Run model replay'}).click();
+ await page.locator('.replay-process-working').waitFor();
+ await page.getByRole('button',{name:'Evaluating historical data'}).waitFor();
+ assert.equal(await page.locator('.oil-replay-chart').count(),0);
  await page.getByRole('status').filter({hasText:'30 model scores'}).waitFor({timeout:20000});
+ await page.locator('.replay-process-complete').waitFor();
+ await page.getByText('Model response received').waitFor();
+ assert.equal(await page.locator('.oil-replay-chart').count(),1);
+ await page.unroute(replayPath);
+ await page.route(replayPath,async route=>{
+   if(route.request().method()!=='GET')return route.continue();
+   return route.fulfill({status:403,body:'',headers:{'Access-Control-Allow-Origin':'http://127.0.0.1:3000'}});
+ });
+ await page.getByRole('button',{name:'Run replay again'}).click();
+ await page.getByRole('alert').getByText('Machine access was refused',{exact:false}).waitFor();
+ await page.locator('.replay-process-error').waitFor();
+ assert.equal(await page.locator('.oil-replay-chart').count(),0);
+ await page.unroute(replayPath);
  
  const guestPage=await browser.newPage({viewport:{width:390,height:844}});
  guestPage.on('pageerror',e=>errors.push(e.message));
