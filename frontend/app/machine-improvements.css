@@ -1,0 +1,103 @@
+/* Oil-change confirmation and refill controls. */
+.machine-panel .oil-confirmation {
+  display:flex;
+  align-items:flex-start;
+  gap:12px;
+  margin:18px 0 16px;
+  padding:10px 12px;
+  border:1px solid #d5ded9;
+  border-radius:8px;
+  background:#f6f9f7;
+  font-size:13px;
+  line-height:1.5;
+  cursor:pointer;
+}
+.machine-panel .oil-confirmation input[type="checkbox"] {
+  display:block;
+  flex:0 0 19px;
+  width:19px;
+  height:19px;
+  margin:1px 0 0;
+  padding:0;
+  border:1px solid #6d9484;
+  border-radius:4px;
+  accent-color:#245f53;
+}
+.machine-panel .oil-confirmation span {flex:1;min-width:0;}
+.machine-panel .oil-refill-form textarea {
+  display:block;
+  width:100%;
+  min-height:76px;
+  padding:10px;
+  margin-top:6px;
+  border:1px solid #d0d8d4;
+  border-radius:6px;
+  color:#24312b;
+  background:white;
+  font:inherit;
+  resize:vertical;
+}
+.machine-panel .oil-refill-history {
+  margin-top:22px;
+  padding-top:14px;
+  border-top:1px solid #dce5de;
+  font-size:12px;
+}
+.machine-panel .oil-refill-history ul {margin:8px 0 0;padding:0;list-style:none;}
+.machine-panel .oil-refill-history li {
+  padding:9px 0;
+  border-bottom:1px solid #ecf0ed;
+  display:grid;
+  gap:3px;
+  overflow-wrap:anywhere;
+}
+.machine-panel .oil-refill-history li span:first-child {color:#697570;}
+.oil-action-success {
+  margin:6px 0 12px;
+  padding:8px 11px;
+  color:#245f53;
+  background:#e9f2ec;
+  border-radius:7px;
+  font-size:12px;
+}
+/* 3D equipment markers show on load, with leader lines to their actual schematic anchors. */
+.twin-leaders {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  pointer-events:none;
+  z-index:1;
+  overflow:hidden;
+}
+.twin-labels {z-index:2;}
+.twin-labels>span {
+  min-height:24px;
+  padding:5px 7px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-direction:column;
+  gap:1px;
+  color:#f4fbfc;
+  background:#172c38ec;
+  border:1px solid #92acb9;
+  border-radius:6px;
+  line-height:1.12;
+  font-size:10px;
+  white-space:nowrap;
+  box-shadow:0 2px 7px #0007;
+}
+.twin-labels>span b {font-size:10px;font-weight:650;letter-spacing:.03em;}
+.twin-labels>span small {font-size:9px;color:#d1e3e7;}
+.twin-labels>span.chosen {
+  border-color:#d1e2aa;
+  background:#29433de8;
+  color:#f8fff0;
+}
+.twin-labels>span::after {display:none;}
+@media(max-width:700px) {
+ .twin-labels>span {padding:4px 5px;min-height:22px}
+ .twin-labels>span b {font-size:9px}
+ .twin-labels>span small {font-size:8px}
+}

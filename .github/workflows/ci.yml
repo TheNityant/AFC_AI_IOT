@@ -88,6 +88,8 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/tests/sticker_machine_access.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/009_operator_oil_setup.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/operator_oil_setup.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/010_oil_refills.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/oil_refills.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/machine_pairing.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/legacy_oil_bridge.sql
       - name: Build production Dockerfile
