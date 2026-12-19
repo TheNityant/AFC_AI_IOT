@@ -4,10 +4,10 @@ import {readFileSync,mkdirSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 const tokens=JSON.parse(readFileSync('/tmp/afc-ci-tokens.json','utf8'));
-const token=tokens.memberEC;
+const token=tokens.guest;
 const claims=JSON.parse(Buffer.from(token.split('.')[1],'base64url').toString());
-const user={id:claims.sub,aud:'authenticated',role:'authenticated',email:'viewer@example.invalid',app_metadata:{},user_metadata:{},created_at:new Date().toISOString()};
-const session={access_token:token,token_type:'bearer',expires_in:600,expires_at:claims.exp,refresh_token:'ci-only-unused-refresh',user};
+const user={id:claims.sub,aud:'authenticated',role:'authenticated',is_anonymous:true,app_metadata:{},user_metadata:{},created_at:new Date().toISOString()};
+const session={access_token:token,token_type:'bearer',expires_in:600,expires_at:claims.exp,refresh_token:'ci-guest-refresh',user};
 function insert(sequence,hot){
  const sql="set role authenticated; select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false); insert into public.telemetry_samples(device_id,boot_id,sequence,sampled_at,source,payload) values ('20000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001',"+sequence+",now(),'simulated',"+ "'"+JSON.stringify({hotC:hot,coldC:50,viscosityC:55,ambientC:29,p1Bar:1.2,p2Bar:0.9,flowLpm:2.5,viscosityMpaS:45,waterActivity:null,fanOn:true})+"');";
  execFileSync('psql',['-v','ON_ERROR_STOP=1','-c',sql],{stdio:'ignore'});
@@ -17,33 +17,27 @@ function sql(query){
  return execFileSync('psql',['-qAt','-v','ON_ERROR_STOP=1','-c',query],{encoding:'utf8'}).trim();
 }
 function asViewer(query){
- return sql("set local role authenticated; set local \"request.jwt.claim.sub\" = '"+claims.sub+"'; "+query);
+ return sql("set local role authenticated; set local \"request.jwt.claim.sub\" = '"+claims.sub+"'; set local \"request.jwt.claims\" = '{\"is_anonymous\":true}'; "+query);
 }
-const pairingCode=sql("select public.afc_issue_pairing_code('"+machine+"',true)");
+
+sql("delete from public.machine_oil_cycles where device_id='"+machine+"'");
+const pairingCode=sql("select public.afc_issue_machine_sticker_code('"+machine+"')");
 const browser=await chromium.launch({headless:true});
 try{
  const page=await browser.newPage({viewport:{width:1366,height:900}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.route('http://127.0.0.1:8765/auth/v1/user',route=>route.fulfill({json:user,headers:{'Access-Control-Allow-Origin':'http://127.0.0.1:3000'}}));
  const authHeaders={
   'Access-Control-Allow-Origin':'http://127.0.0.1:3000',
   'Access-Control-Allow-Methods':'POST, OPTIONS',
   'Access-Control-Allow-Headers':'apikey, authorization, content-type, x-client-info, x-supabase-api-version, accept-profile, content-profile, prefer',
  };
- await page.route('http://127.0.0.1:8765/auth/v1/otp?**',async route=>{
+ let guestSignups=0;
+ await page.route('http://127.0.0.1:8765/auth/v1/user',route=>route.fulfill({json:user,headers:authHeaders}));
+ await page.route('http://127.0.0.1:8765/auth/v1/signup',async route=>{
   if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:authHeaders});
-  assert.equal(new URL(route.request().url()).searchParams.get('redirect_to'),'http://127.0.0.1:3000');
-  assert.equal(route.request().postDataJSON().create_user,false);
-  assert.equal(route.request().postDataJSON().email,user.email);
-  await route.fulfill({json:{},headers:authHeaders});
- });
- await page.route('http://127.0.0.1:8765/auth/v1/verify',async route=>{
-  if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:authHeaders});
-  const body=route.request().postDataJSON();
-  assert.equal(body.email,user.email);
-  assert.equal(body.type,'email');
-  assert.equal(body.token,'123456');
-  await route.fulfill({json:session,headers:authHeaders});
+  assert.equal(route.request().postDataJSON().email,undefined);
+  guestSignups++;
+  return route.fulfill({json:session,headers:authHeaders});
  });
  await page.route('http://127.0.0.1:8765/rest/v1/rpc/**',async route=>{
   if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:authHeaders});
@@ -53,28 +47,34 @@ try{
    return route.fulfill({json:JSON.parse(rows),headers:authHeaders});
   }
   if(method==='afc_redeem_pairing_code'){
-   const {pair_code}=route.request().postDataJSON();
-   assert.equal(pair_code,pairingCode.replaceAll('-',''));
-   const id=asViewer("select public.afc_redeem_pairing_code('"+pairingCode+"')");
-   return route.fulfill({json:id,headers:authHeaders});
+   assert.equal(route.request().postDataJSON().pair_code,pairingCode.replaceAll('-',''));
+   return route.fulfill({json:asViewer("select public.afc_redeem_pairing_code('"+pairingCode+"')"),headers:authHeaders});
   }
-  assert.equal(method,'afc_start_oil_cycle');
-  const body=route.request().postDataJSON();
-  const current=sql("select id from public.machine_oil_cycles where device_id='"+machine+"' and ended_at is null");
-  assert.deepEqual(body,{machine, machine_name:'Bench rig fresh oil', rated:300, expected_cycle:current});
-  const next=asViewer("select public.afc_start_oil_cycle('"+machine+"','Bench rig fresh oil',300,'"+current+"')");
-  return route.fulfill({json:next,headers:authHeaders});
+  if(method==='afc_start_oil_cycle'){
+   const body=route.request().postDataJSON();
+   const cycle=sql("select id from public.machine_oil_cycles where device_id='"+machine+"' and ended_at is null");
+   assert.equal(body.machine,machine);
+   assert.equal(body.machine_name,'Bench rig fresh oil');
+   assert.ok(body.rated===500 || body.rated===300);
+   assert.equal(body.expected_cycle,cycle||null);
+   const answer=asViewer("select public.afc_start_oil_cycle('"+machine+"','Bench rig fresh oil',"+body.rated+","+(cycle?"'"+cycle+"'":"null")+")");
+   return route.fulfill({json:answer,headers:authHeaders});
+  }
+  if(method==='afc_leave_guest_machines')
+   return route.fulfill({json:asViewer("select public.afc_leave_guest_machines()"),headers:authHeaders});
+  throw Error('Unexpected Supabase RPC '+method);
  });
  await page.goto('http://127.0.0.1:3000/#pair='+pairingCode);
- await page.getByRole('button',{name:'Machine manager sign-in'}).click();
- await page.getByRole('heading',{name:'Access your unit'}).waitFor();
- await page.waitForFunction(code=>document.querySelector('input[placeholder="ABC-123-XYZ"]')?.value===code,pairingCode);
- await page.getByLabel('Email',{exact:true}).fill(user.email);
- await page.getByRole('button',{name:'Email me a sign-in link or code'}).click();
- await page.getByLabel('Code',{exact:true}).fill('123456');
+ await page.getByRole('heading',{name:'Open a machine'}).waitFor();
+ assert.equal(await page.getByLabel('Email',{exact:true}).count(),0);
+ await page.getByRole('button',{name:'Open machine',exact:true}).click();
+ await page.getByRole('heading',{name:'Set up your machine'}).waitFor();
+ await page.getByLabel('Machine name').fill('Bench rig fresh oil');
+ await page.getByLabel('Rated oil life (operating hours)').fill('500');
+ await page.getByRole('button',{name:'Start oil cycle'}).click();
+ await page.getByRole('button',{name:'Bench rig fresh oil · Switch machine'}).waitFor();
  insert(3,60.01);
- await page.getByRole('button',{name:'Verify code'}).click();
- await page.getByRole('button',{name:'Pair machine',exact:true}).click();
+ assert.equal(guestSignups,1);
  await page.locator('.v2-hero-value').filter({hasText:'60.01'}).waitFor({timeout:20000});
  await page.getByText('SIMULATED TELEMETRY · NOT PHYSICAL READINGS',{exact:false}).waitFor();
  await page.getByText('TELEMETRY CONNECTED',{exact:false}).waitFor({timeout:10000});
@@ -130,7 +130,7 @@ try{
  assert.equal(await page.locator('.scientific-workspace .plot').count(),4);
  await page.screenshot({path:'/tmp/afc-visual/scientific-desktop.png',fullPage:true,animations:'disabled'});
  await page.getByRole('button',{name:'Load history'}).click();
- await page.getByRole('status').filter({hasText:'3 archived samples'}).waitFor({timeout:15000});
+ await page.getByRole('status').filter({hasText:'2 archived samples'}).waitFor({timeout:15000});
  await page.getByRole('button',{name:'Predictive maintenance'}).click();
  await page.getByRole('button',{name:'Run model replay'}).click();
  await page.getByRole('status').filter({hasText:'50 model scores'}).waitFor({timeout:20000});
@@ -168,9 +168,11 @@ try{
  await page.getByRole('dialog',{name:'Dashboard menu'}).getByRole('button',{name:'Live overview'}).click();
  await page.locator('.twin-viewport[data-renderer="ready"],.twin-viewport[data-renderer="fallback"]').waitFor({timeout:20000});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
- await page.getByRole('button',{name:'Change oil'}).click();
+ await page.getByRole('button',{name:'Replace oil'}).click();
  await page.getByLabel('Machine name').fill('Bench rig fresh oil');
  await page.getByLabel('Rated oil life (operating hours)').fill('300');
+ assert.equal(await page.getByRole('button',{name:'Start oil cycle'}).isDisabled(),true);
+ await page.getByLabel('I confirm the oil has been replaced.').check();
  await page.getByRole('button',{name:'Start oil cycle'}).click();
  await page.getByRole('button',{name:'Bench rig fresh oil · Switch machine'}).waitFor();
  await page.getByText('AWAITING TELEMETRY',{exact:true}).waitFor();
@@ -178,44 +180,44 @@ try{
  await page.getByRole('dialog',{name:'Dashboard menu'}).getByRole('button',{name:'Predictive maintenance'}).click();
  await page.getByRole('button',{name:'Run model replay'}).click();
  await page.getByRole('status').filter({hasText:'30 model scores'}).waitFor({timeout:20000});
+ 
  const guestPage=await browser.newPage({viewport:{width:390,height:844}});
  guestPage.on('pageerror',e=>errors.push(e.message));
- const guestClaims=JSON.parse(Buffer.from(tokens.guest.split('.')[1],'base64url').toString());
- const guestUser={...user,id:guestClaims.sub,is_anonymous:true,email:undefined};
- const guestSession={...session,user:guestUser,access_token:tokens.guest,expires_at:guestClaims.exp};
- const viewerCode=sql("select public.afc_issue_machine_sticker_code('"+machine+"')");
- let guestSignups=0;
+ const secondToken=tokens.guestSecond;
+ const secondClaims=JSON.parse(Buffer.from(secondToken.split('.')[1],'base64url').toString());
+ sql("insert into auth.users(id) values ('"+secondClaims.sub+"') on conflict do nothing");
+ const secondUser={...user,id:secondClaims.sub};
+ const secondSession={...session,user:secondUser,access_token:secondToken,expires_at:secondClaims.exp};
+ let secondSignups=0;
+ await guestPage.route('http://127.0.0.1:8765/auth/v1/user',route=>route.fulfill({json:secondUser,headers:authHeaders}));
  await guestPage.route('http://127.0.0.1:8765/auth/v1/signup',async route=>{
   if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:authHeaders});
-  assert.equal(route.request().postDataJSON().email,undefined);
-  guestSignups++;
-  return route.fulfill({json:guestSession,headers:authHeaders});
+  secondSignups++;
+  return route.fulfill({json:secondSession,headers:authHeaders});
  });
  await guestPage.route('http://127.0.0.1:8765/rest/v1/rpc/**',async route=>{
   if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:authHeaders});
   const method=new URL(route.request().url()).pathname.split('/').at(-1);
-  const prefix="set local role authenticated; set local \"request.jwt.claim.sub\" = '"+guestClaims.sub+"'; set local \"request.jwt.claims\" = '{\"is_anonymous\":true}'; ";
+  const prefix="set local role authenticated; set local \"request.jwt.claim.sub\" = '"+secondClaims.sub+"'; set local \"request.jwt.claims\" = '{\"is_anonymous\":true}'; ";
   if(method==='afc_redeem_pairing_code'){
-   assert.equal(route.request().postDataJSON().pair_code,viewerCode.replaceAll('-',''));
-   const id=sql(prefix+"select public.afc_redeem_pairing_code('"+viewerCode+"')");
-   return route.fulfill({json:id,headers:authHeaders});
+   assert.equal(route.request().postDataJSON().pair_code,pairingCode.replaceAll('-',''));
+   return route.fulfill({json:sql(prefix+"select public.afc_redeem_pairing_code('"+pairingCode+"')"),headers:authHeaders});
   }
-  assert.equal(method,'afc_list_machines');
-  const rows=sql(prefix+"select coalesce(json_agg(t),'[]') from public.afc_list_machines() t");
-  return route.fulfill({json:JSON.parse(rows),headers:authHeaders});
+  if(method==='afc_list_machines'){
+   const rows=sql(prefix+"select coalesce(json_agg(t),'[]') from public.afc_list_machines() t");
+   return route.fulfill({json:JSON.parse(rows),headers:authHeaders});
+  }
+  throw Error('Unexpected second-guest RPC '+method);
  });
- insert(5,62.12);
- await guestPage.goto('http://127.0.0.1:3000/#pair='+viewerCode);
- await guestPage.getByRole('heading',{name:'Open a machine'}).waitFor();
- assert.equal(await guestPage.getByLabel('Email',{exact:true}).count(),0);
+ await guestPage.goto('http://127.0.0.1:3000/#pair='+pairingCode);
  await guestPage.getByRole('button',{name:'Open machine',exact:true}).click();
- await guestPage.locator('.v2-hero-value').filter({hasText:'62.12'}).waitFor({timeout:20000});
- assert.equal(guestSignups,1);
- assert.equal(await guestPage.getByRole('button',{name:'Change oil',exact:true}).count(),0);
+ await guestPage.getByRole('button',{name:'Bench rig fresh oil · Switch machine'}).waitFor({timeout:20000});
+ assert.equal(await guestPage.getByRole('button',{name:'Replace oil',exact:true}).count(),1);
+ assert.equal(secondSignups,1);
  await guestPage.reload();
  await guestPage.getByRole('button',{name:'Bench rig fresh oil · Switch machine'}).waitFor({timeout:15000});
- assert.equal(guestSignups,1);
+ assert.equal(secondSignups,1);
  await guestPage.close();
  assert.deepEqual(errors,[]);
- console.log('PASS: production Next app, auth gate, QR deep link, SQL pairing, oil-cycle isolation, machine telemetry, replay and responsive navigation');
+ console.log('PASS: permanent QR reused by separate operator, first oil setup and replacement, machine-scoped API, UI and responsive navigation');
 }finally{await browser.close()}
