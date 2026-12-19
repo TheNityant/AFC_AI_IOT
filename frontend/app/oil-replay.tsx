@@ -2,7 +2,7 @@
 
 import {useEffect, useMemo, useRef, useState, type FormEvent} from 'react';
 import * as echarts from 'echarts';
-import {Activity, ArrowRight, BrainCircuit, CheckCircle2, Database, LoaderCircle, Play, ShieldCheck, TriangleAlert} from 'lucide-react';
+import {Activity, BrainCircuit, CheckCircle2, Database, LoaderCircle, Play, ShieldCheck, TriangleAlert} from 'lucide-react';
 import {API} from '../lib/telemetry';
 
 type Replay = {
@@ -15,10 +15,10 @@ type ReplayFailure = {title: string; detail: string; status: number | null};
 type FlowState = 'idle' | 'working' | 'complete' | 'error';
 
 const stages = [
-  {name: 'Machine access', detail: 'Confirm the paired device', Icon: ShieldCheck},
-  {name: 'Sensor evidence', detail: 'Retrieve four input channels', Icon: Database},
-  {name: 'Forest inference', detail: 'Score historical checkpoints', Icon: BrainCircuit},
-  {name: 'Reference mapping', detail: 'Assemble the replay curve', Icon: Activity},
+  {name: 'Machine access', detail: 'Check access to this machine', Icon: ShieldCheck},
+  {name: 'Sensor evidence', detail: 'Read temperature, viscosity, humidity and ≥14 µm particles', Icon: Database},
+  {name: 'Forest inference', detail: 'Estimate degradation from each set of readings', Icon: BrainCircuit},
+  {name: 'Reference mapping', detail: 'Convert scores to the oil condition scale', Icon: Activity},
 ] as const;
 
 function statusFailure(status: number): ReplayFailure {
@@ -44,23 +44,27 @@ function statusFailure(status: number): ReplayFailure {
 function InferenceFlow({state}: {state: FlowState}) {
   return <div className={'replay-process replay-process-'+state} aria-label="Model replay pipeline">
     <div className="replay-process-heading">
-      <span className="replay-kicker">PROCESS MAP</span>
+      <strong>How the replay works</strong>
       <span className="replay-process-state">{state === 'working' ? <><LoaderCircle size={13} className="replay-spinner"/> Request in progress</> :
-        state === 'complete' ? <><CheckCircle2 size={13}/> Response verified</> :
+        state === 'complete' ? <><CheckCircle2 size={13}/> Replay complete</> :
         state === 'error' ? <><TriangleAlert size={13}/> No result returned</> : 'Ready to run'}</span>
     </div>
     <div className="replay-process-steps">
       {stages.map(({name, detail, Icon}, i) => <div className="replay-process-step" key={name}>
-        <div className="replay-step-top"><span className="replay-step-num">0{i+1}</span><Icon size={17} strokeWidth={1.8}/></div>
+        <div className="replay-step-top"><Icon size={17} strokeWidth={1.8}/></div>
         <strong>{name}</strong>
         <span>{detail}</span>
-        {i !== stages.length-1 && <div className="replay-step-link" aria-hidden="true"><span/></div>}
+        {i !== stages.length-1 && <div className="replay-step-link" aria-hidden="true"/>}
       </div>)}
     </div>
     <p className="replay-process-caption">{state === 'working'
-      ? 'These are the processing stages, not live step-by-step completion signals. Results appear only after the server responds.'
-      : 'Historical inputs are evaluated against the experimental model, not live equipment measurements.'}</p>
+      ? 'Animation illustrates the workflow while the server runs the replay.'
+      : 'The replay uses historical sensor readings.'}</p>
   </div>;
+}
+
+function conditionScore(degradation: number) {
+  return 100 - degradation;
 }
 
 export default function OilReplay({machine, cycleId, ratedHours, token}: {machine: string; cycleId: string; ratedHours: number; token: string}) {
@@ -81,12 +85,10 @@ export default function OilReplay({machine, cycleId, ratedHours, token}: {machin
 
   const summary = useMemo(() => {
     if (!result?.points?.length) return null;
-    const values = result.points.map(p => p.relativeDegradationPercent);
+    const values = result.points.map(point => conditionScore(point.relativeDegradationPercent));
     return {
       first: values[0],
       last: values[values.length-1],
-      minimum: Math.min(...values),
-      maximum: Math.max(...values),
     };
   }, [result]);
 
@@ -95,7 +97,7 @@ export default function OilReplay({machine, cycleId, ratedHours, token}: {machin
     const chart = echarts.init(plot.current);
     chart.setOption({
       backgroundColor: 'transparent',
-      animation: true,
+      animation: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
       animationDuration: 900,
       animationEasing: 'cubicOut',
       tooltip: {
@@ -103,12 +105,12 @@ export default function OilReplay({machine, cycleId, ratedHours, token}: {machin
         textStyle: {color: '#ecf2f1', fontSize: 12},
         formatter: (params: {value: [number,number]}[]) => {
           const pair = params[0]?.value;
-          return pair ? pair[0].toFixed(1) + ' h · ' + pair[1].toFixed(2) + '% relative score' : '';
+          return pair ? pair[0].toFixed(1) + ' simulated h · ' + pair[1].toFixed(1) + ' / 100 condition score' : '';
         },
       },
       grid: {top: 22, right: 20, left: 52, bottom: 65},
       xAxis: {
-        type: 'value', name: 'Assigned operating hours', min: 0, max: result.ratedHours,
+        type: 'value', name: 'Simulated operating hours', min: 0, max: result.ratedHours,
         nameLocation: 'middle', nameGap: 32,
         axisLabel: {color: '#82908c', fontSize: 11},
         axisLine: {lineStyle: {color: '#cbd6d2'}},
@@ -116,20 +118,20 @@ export default function OilReplay({machine, cycleId, ratedHours, token}: {machin
       },
       yAxis: {
         type: 'value', min: 0, max: 100,
-        name: 'Relative score', nameGap: 32,
-        axisLabel: {formatter: '{value}%', color: '#82908c', fontSize: 11},
+        name: 'Condition score', nameGap: 32,
+        axisLabel: {color: '#82908c', fontSize: 11},
         splitLine: {lineStyle: {color: '#dce5e0', type: 'dashed'}},
       },
       series: [{
-        type: 'line', name: 'Relative degradation score', showSymbol: false,
-        symbolSize: 7, smooth: 0.18,
-        lineStyle: {color: '#bc7750', width: 3},
-        itemStyle: {color: '#bc7750'},
+        type: 'line', name: 'Oil condition score', showSymbol: false,
+        symbolSize: 7,
+        lineStyle: {color: '#287d6b', width: 3},
+        itemStyle: {color: '#287d6b'},
         areaStyle: {color: new echarts.graphic.LinearGradient(0,0,0,1,[
-          {offset: 0, color: 'rgba(188,119,80,.24)'},
-          {offset: 1, color: 'rgba(188,119,80,0)'},
+          {offset: 0, color: 'rgba(40,125,107,.24)'},
+          {offset: 1, color: 'rgba(40,125,107,0)'},
         ])},
-        data: result.points.map(point => [point.operatingHours, point.relativeDegradationPercent]),
+        data: result.points.map(point => [point.operatingHours, conditionScore(point.relativeDegradationPercent)]),
       }],
     });
     const observer = new ResizeObserver(() => chart.resize());
@@ -151,13 +153,14 @@ export default function OilReplay({machine, cycleId, ratedHours, token}: {machin
         cache: 'no-store', headers: {Authorization: 'Bearer ' + token}, signal: request.signal,
       });
       if (!response.ok) {
-        setFailure(statusFailure(response.status));
+        if (!request.signal.aborted) setFailure(statusFailure(response.status));
         return;
       }
       const parsed = await response.json() as Replay;
       if (!Array.isArray(parsed.points) || !parsed.points.length ||
           !parsed.points.every(item => Number.isFinite(item.operatingHours) &&
-            Number.isFinite(item.predictedOhOd) && Number.isFinite(item.relativeDegradationPercent))) {
+            Number.isFinite(item.predictedOhOd) && Number.isFinite(item.relativeDegradationPercent) &&
+            item.relativeDegradationPercent >= 0 && item.relativeDegradationPercent <= 100)) {
         throw new Error('The model response did not contain valid score checkpoints.');
       }
       if (!request.signal.aborted) setResult(parsed);
@@ -175,11 +178,10 @@ export default function OilReplay({machine, cycleId, ratedHours, token}: {machin
   return <section className="panel prediction replay-workbench" aria-label="Oil degradation model replay">
     <div className="replay-heading">
       <div>
-        <div className="replay-eyebrow"><Activity size={13}/> EXPERIMENTAL / MODEL REPLAY</div>
         <h2>Oil condition analysis</h2>
-        <p>Historical sensor observations · random forest inference · relative oil-condition scores</p>
+        <p>See how oil condition changes over a historical replay.</p>
       </div>
-      <div className="replay-interval"><span>RATED SERVICE INTERVAL</span><strong>{ratedHours}<small> h</small></strong></div>
+      <div className="replay-interval"><span>Configured service interval</span><strong>{ratedHours}<small> h</small></strong></div>
     </div>
     <div className="replay-commandbar">
       <div className="replay-input-context"><strong>Model inputs</strong><span>Temperature · viscosity · RH · ≥14 µm particle channel</span></div>
@@ -187,7 +189,6 @@ export default function OilReplay({machine, cycleId, ratedHours, token}: {machin
         <button className="replay-run-button" type="submit" disabled={busy}>
           {busy ? <LoaderCircle size={17} className="replay-spinner"/> : <Play size={16} fill="currentColor"/>}
           {busy ? 'Evaluating historical data' : result || failure ? 'Run replay again' : 'Run model replay'}
-          {!busy && <ArrowRight size={16}/>}
         </button>
       </form>
     </div>
@@ -198,27 +199,26 @@ export default function OilReplay({machine, cycleId, ratedHours, token}: {machin
     </div>}
     {result && summary && <>
       <div className="replay-result-head">
-        <div><span className="replay-kicker">REPLAY OUTPUT</span><h3>Model response received</h3>
+        <div><h3>Model response received</h3>
           <p role="status">{result.points.length} model scores · {Number(result.checkpointHours.toFixed(2))} h per replay point</p></div>
-        <span className="replay-verified"><CheckCircle2 size={16}/> Response received</span>
       </div>
       <div className="replay-stats">
-        <div><span>Initial relative score</span><strong>{summary.first.toFixed(1)}%</strong></div>
-        <div><span>Final relative score</span><strong>{summary.last.toFixed(1)}%</strong></div>
-        <div><span>Observed score range</span><strong>{summary.minimum.toFixed(1)}–{summary.maximum.toFixed(1)}%</strong></div>
+        <div><span>Condition at start</span><strong>{summary.first.toFixed(1)} / 100</strong></div>
+        <div><span>Condition at end</span><strong>{summary.last.toFixed(1)} / 100</strong></div>
+        <div><span>Estimated hours remaining</span><strong>Unavailable</strong><small>This model estimates degradation only.</small></div>
       </div>
-      <div className="replay-chart-panel"><div className="replay-chart-caption"><strong>Condition score over assigned hours</strong><span>Reference scale · experimental</span></div>
-        <div className="oil-replay-chart" ref={plot} role="img" aria-label="Relative model score by assigned replay operating hours"/>
+      <div className="replay-chart-panel"><div className="replay-chart-caption"><strong>Oil condition over the replay</strong><span>Higher scores mean better relative condition</span></div>
+        <div className="oil-replay-chart" ref={plot} role="img" aria-label="Oil condition score from 0 to 100 over simulated operating hours"/>
       </div>
-      <div className="replay-provenance"><span>Inference model</span><code>{result.modelVersion.slice(0,12)}…</code><span>Source</span><strong>Historical replay, not live telemetry</strong></div>
+      <div className="replay-provenance"><span>Inference model</span><code>{result.modelVersion.slice(0,12)}…</code><span>Source</span><strong>Historical sensor readings</strong></div>
       <details className="replay-details"><summary>Inspect individual model checkpoints</summary>
-        <div className="replay-table"><table><thead><tr><th scope="col">Hours</th><th scope="col">Predicted OH OD</th><th scope="col">Relative score</th></tr></thead>
+        <div className="replay-table"><table><thead><tr><th scope="col">Simulated hours</th><th scope="col">Predicted OH OD</th><th scope="col">Relative degradation</th></tr></thead>
           <tbody>{result.points.map(point => <tr key={point.operatingHours}>
             <td>{point.operatingHours.toFixed(2)}</td><td>{point.predictedOhOd.toFixed(3)}</td>
             <td>{point.relativeDegradationPercent.toFixed(2)}%</td>
           </tr>)}</tbody></table></div>
       </details>
     </>}
-    <p className="replay-disclaimer">This is a model demonstration using historical data on a synthetic timeline. Relative degradation scores are not validated remaining-service-life estimates, machine alerts, or a diagnosis of current oil condition.</p>
+    <p className="replay-disclaimer">Replay hours are assigned for the demonstration. The condition score compares readings on the model’s reference scale.</p>
   </section>;
 }
