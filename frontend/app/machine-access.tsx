@@ -42,11 +42,82 @@ function OilSetup({machine, save, cancel}: {
     <label>Machine name<input required maxLength={100} value={name} onChange={event => setName(event.target.value)} disabled={busy}/></label>
     <label>Rated oil life (operating hours)<input type="number" min={1} max={100000} step={1} required
       value={hours} onChange={event => setHours(event.target.value)} disabled={busy}/></label>
-    {machine.cycle_id && <label><input type="checkbox" checked={confirmed} disabled={busy}
-      onChange={event => setConfirmed(event.target.checked)}/> I confirm the oil has been replaced.</label>}
+    {machine.cycle_id && <label className="oil-confirmation"><input type="checkbox" checked={confirmed} disabled={busy}
+      onChange={event => setConfirmed(event.target.checked)}/><span>I confirm the oil has been physically replaced.</span></label>}
     <button type="submit" disabled={busy || !name.trim() || (machine.cycle_id !== null && !confirmed)}>{busy ? 'Saving…' : 'Start oil cycle'}</button>
     <button type="button" onClick={cancel} disabled={busy}>Back to machines</button>
     {error && <p role="alert">{error}</p>}
+  </form>;
+}
+
+type RefillEntry = {
+  id: string;
+  cycle_id: string;
+  added_at: string;
+  volume_liters: number | null;
+  note: string | null;
+};
+
+function OilRefill({machine, client, save, cancel}: {
+  machine: Machine;
+  client: SupabaseClient;
+  save: (volume: number | null, note: string | null) => Promise<void>;
+  cancel: () => void;
+}) {
+  const [volume, setVolume] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [history, setHistory] = useState<RefillEntry[] | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    void client.rpc('afc_list_oil_refills', {machine: machine.device_id}).then(({data, error}) => {
+      if (!active) return;
+      if (error) setError(error.message);
+      else setHistory((data ?? []) as RefillEntry[]);
+    });
+    return () => {active = false;};
+  }, [client, machine.device_id]);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const litres = volume.trim() ? Number(volume) : null;
+    if (litres !== null && (!Number.isFinite(litres) || litres <= 0 || litres > 1000)) {
+      setError('Enter a refill volume between 0 and 1000 litres, or leave it blank.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await save(litres, note.trim() || null);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Could not record the refill.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <form className="oil-refill-form" onSubmit={submit}>
+    <h1>Refill oil</h1>
+    <p>Record oil added to the existing system. This does not archive the current oil cycle or restart its rated service life.</p>
+    <label>Volume added (litres, optional)<input type="number" min="0.001" max="1000" step="0.001"
+      placeholder="e.g. 0.5" value={volume} disabled={busy} onChange={event => setVolume(event.target.value)}/></label>
+    <label>Refill note (optional)<textarea maxLength={200} rows={2} placeholder="e.g. Topped up after checking the reservoir"
+      value={note} disabled={busy} onChange={event => setNote(event.target.value)}/></label>
+    <button type="submit" disabled={busy}>{busy ? 'Saving refill…' : 'Record refill'}</button>
+    <button type="button" onClick={cancel} disabled={busy}>Back to dashboard</button>
+    {error && <p role="alert">{error}</p>}
+    <section className="oil-refill-history" aria-label="Recent oil refills">
+      <strong>Recent refills</strong>
+      {history === null ? <p>Loading…</p> : history.length === 0 ? <p>No refills recorded yet.</p> :
+        <ul>{history.slice(0,5).map(item =>
+          <li key={item.id}><span>{new Date(item.added_at).toLocaleString()}</span>
+            <span>{item.volume_liters === null ? 'Volume not specified' : Number(item.volume_liters).toFixed(3) + ' L'}{item.note ? ' · ' + item.note : ''}</span>
+          </li>
+        )}</ul>}
+    </section>
   </form>;
 }
 
@@ -60,6 +131,8 @@ export default function MachineAccess({client, viewer, guest, children}: {
   const [list, setList] = useState<Machine[] | null>(null);
   const [selected, setSelected] = useState('');
   const [settingUp, setSettingUp] = useState(false);
+  const [refilling, setRefilling] = useState(false);
+  const [notice, setNotice] = useState('');
   const [showPicker, setShowPicker] = useState(false);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -86,6 +159,8 @@ export default function MachineAccess({client, viewer, guest, children}: {
     setSelected(id);
     setShowPicker(false);
     setSettingUp(false);
+    setRefilling(false);
+    setNotice('');
   }
 
   async function pair(event: FormEvent<HTMLFormElement>) {
@@ -128,17 +203,32 @@ export default function MachineAccess({client, viewer, guest, children}: {
   }, [reload]);
 
   const machine = list?.find(item => item.device_id === selected);
-  if (machine?.cycle_id && !settingUp && !showPicker) {
-    return children(machine, <div className="machine-controls">
-      <button onClick={() => setShowPicker(true)}>{machine.name} · Switch machine</button>
-      {machine.can_manage && <button onClick={() => setSettingUp(true)}>Replace oil</button>}
-      <button onClick={logout}>Sign out</button>
+  if (machine?.cycle_id && !settingUp && !refilling && !showPicker) {
+    return children(machine, <div className="machine-controls-wrap">
+      <div className="machine-controls">
+        <button onClick={() => setShowPicker(true)}>{machine.name} · Switch machine</button>
+        {machine.can_manage && <button onClick={() => {setSettingUp(true);setNotice('');}}>Replace oil</button>}
+        {machine.can_manage && <button onClick={() => {setRefilling(true);setNotice('');}}>Refill oil</button>}
+        <button onClick={logout}>Sign out</button>
+      </div>
+      {notice && <p className="oil-action-success" role="status">{notice}</p>}
     </div>, refresh);
   }
 
   return <main className="login"><div className="loginPanel machine-panel">
     <div className="wordmark">AFC <span>intelligence</span></div>
-    {machine && !showPicker && machine.can_manage && <OilSetup key={machine.device_id}
+    {machine && !showPicker && machine.can_manage && refilling && machine.cycle_id && <OilRefill key={'refill-'+machine.device_id}
+      machine={machine} client={client}
+      cancel={() => setRefilling(false)}
+      save={async (litres, note) => {
+        const {error: failure} = await client.rpc('afc_record_oil_refill', {
+          machine: machine.device_id, expected_cycle: machine.cycle_id, liters: litres, memo: note,
+        });
+        if (failure) throw new Error(failure.message);
+        setRefilling(false);
+        setNotice('Refill recorded. Oil-cycle age and rated service life were not reset.');
+      }}/>}
+    {machine && !showPicker && machine.can_manage && settingUp && !refilling && <OilSetup key={machine.device_id}
       machine={machine} cancel={() => {setShowPicker(true);setSettingUp(false);}}
       save={async (name, hours) => {
         const {error: failure} = await client.rpc('afc_start_oil_cycle', {
