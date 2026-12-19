@@ -91,7 +91,7 @@ function Dashboard({session,machine,controls,onCycleChanged}:{session:Session|nu
          const query=new URLSearchParams(cycleId?{cycleId}:{});
          if(after!==undefined)query.set('after',String(after));
          const reply=await fetch(API+'/api/v1/machines/'+id+'/telemetry?'+query,{headers,signal:ac.signal,cache:'no-store'});
-         if(reply.status===409&&!cancelled){
+         if((reply.status===403||reply.status===409)&&!cancelled){
            setSamples([]);
            setConnected(false);
            onCycleChanged?.();
