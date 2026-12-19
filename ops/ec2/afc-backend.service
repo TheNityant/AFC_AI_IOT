@@ -1,0 +1,16 @@
+[Unit]
+Description=AFC Spring Boot API
+After=network-online.target afc-inference.service
+Wants=network-online.target afc-inference.service
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/AFC_AI_IOT/backend
+EnvironmentFile=/etc/afc/backend.env
+ExecStart=/usr/bin/java -jar /home/ubuntu/.local/share/afc/backend.jar
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

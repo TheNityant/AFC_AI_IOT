@@ -31,10 +31,8 @@ import tools.jackson.databind.ObjectMapper;
 @Profile("live")
 @RequestMapping("/api/v1/machines/{machine}")
 class MachineController {
-    enum Scenario { good_stable, good_degrading, bad_stable, bad_worsening }
-
-    record ReplayPoint(double operatingHours, int csvRow, double predictedOhOd, double relativeDegradationPercent) {}
-    record Replay(String scenario, int ratedHours, double checkpointHours, String modelVersion, List<ReplayPoint> points) {}
+    record ReplayPoint(double operatingHours, double predictedOhOd, double relativeDegradationPercent) {}
+    record Replay(int ratedHours, double checkpointHours, String modelVersion, List<ReplayPoint> points) {}
 
     private final LiveSource source;
     private final String origin;
@@ -83,11 +81,11 @@ class MachineController {
 
     @GetMapping("/oil-replay")
     ResponseEntity<Replay> replay(@AuthenticationPrincipal Jwt viewer, @PathVariable UUID machine,
-                                  @RequestParam Scenario scenario, @RequestParam(required=false) UUID cycleId) throws SQLException {
+                                  @RequestParam(required=false) UUID cycleId) throws SQLException {
         var cycle = cycle(viewer, machine, cycleId);
         if (!replayEnabled || origin.isBlank() || token.isBlank()) throw unavailable("Oil replay disabled");
-        var sourceRows = source.replayRows(scenario.name());
-        if (sourceRows.size() != 50) throw unavailable("Oil replay data is incomplete");
+        var sourceRows = source.replayRows(machine);
+        if (sourceRows.size() != 50) throw unavailable("Oil replay selection or data is unavailable");
 
         int count = Math.min(50, (cycle.ratedHours() + 9) / 10);
         double step = (double) cycle.ratedHours() / count;
@@ -121,10 +119,10 @@ class MachineController {
                 double od = number(prediction.path("predicted_oh_od"));
                 double relative = number(prediction.path("relative_degradation_percent"));
                 if (relative < 0 || relative > 100) throw unavailable("Invalid oil model score");
-                points.add(new ReplayPoint((i + 1) * step, rows.get(i).csvRow(), od, relative));
+                points.add(new ReplayPoint((i + 1) * step, od, relative));
             }
             return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(new Replay(scenario.name(), cycle.ratedHours(), step, version, points));
+                .body(new Replay(cycle.ratedHours(), step, version, points));
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             throw unavailable("Oil replay interrupted");

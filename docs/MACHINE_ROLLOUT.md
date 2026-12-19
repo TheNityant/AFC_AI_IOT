@@ -1,9 +1,11 @@
 # Machine pairing, oil cycles and demo rollout
 
+See [EC2 and Supabase setup](EC2_AND_SUPABASE.md) for the current operator commands and SQL-only replay selector.
+
 1. Audit the raw CSV, Colab cleaning and the deployed random forest. Produce a reproducible SQL seed with four labeled replays and source row provenance. Keep training targets out of the inference request.
 2. Add device pairing and oil-cycle migrations, with authenticated redemption, one-use expiring codes, per-device permissions, and archived oil cycles.
 3. Add device-scoped telemetry/history and a bounded model replay endpoint. Check non-member access, permissions, cadence and batches.
-4. Add QR and manual pairing, machine selection, new-oil setup, sign-out and a demo scenario chooser. Keep legacy deployment operation until the new SQL is applied.
+4. Add QR and manual pairing, machine selection, new-oil setup, sign-out and replay execution controlled from Supabase. Keep legacy deployment operation until the new SQL is applied.
 5. Match the dashboard to the photographed hose loop. Show T1, dynamic viscosity, differential pressure, flow, water activity and a 14 µm particle channel. Confirm exact physical sensor positions before labeling them as installed.
 6. Build and test each checkpoint, verify GitHub checks and AFC Vercel build separately, then apply SQL and configure Vercel and EC2.
 
