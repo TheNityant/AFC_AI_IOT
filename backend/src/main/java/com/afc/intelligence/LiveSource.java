@@ -164,7 +164,11 @@ class LiveSource {
             try (var row = query.executeQuery()) {
                 return row.next();
             }
-        } catch (SQLException | IllegalArgumentException failure) {
+        } catch (SQLException failure) {
+            log.warn("Guest membership verification query failed (SQLSTATE {}). Check afc_read_access grants and RLS policy.", failure.getSQLState());
+            throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "Machine access verification unavailable");
+        } catch (IllegalArgumentException failure) {
             return false;
         }
     }
