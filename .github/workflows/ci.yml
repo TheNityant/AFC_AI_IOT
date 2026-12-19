@@ -74,6 +74,12 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/setup/reader_role.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/002_device_ingestion.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/device_ingestion.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/003_oil_rf_samples.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/004_machine_onboarding.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/005_oil_replays.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/setup/machine_reader.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/demo/oil_replays.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/machine_pairing.sql
       - name: Build production Dockerfile
         run: |
           for attempt in 1 2 3; do
