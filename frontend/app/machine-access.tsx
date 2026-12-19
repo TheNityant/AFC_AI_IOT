@@ -228,7 +228,7 @@ export default function MachineAccess({client, viewer, guest, children}: {
         setRefilling(false);
         setNotice('Refill recorded. Oil-cycle age and rated service life were not reset.');
       }}/>}
-    {machine && !showPicker && machine.can_manage && settingUp && !refilling && <OilSetup key={machine.device_id}
+    {machine && !showPicker && machine.can_manage && (!machine.cycle_id || settingUp) && !refilling && <OilSetup key={machine.device_id}
       machine={machine} cancel={() => {setShowPicker(true);setSettingUp(false);}}
       save={async (name, hours) => {
         const {error: failure} = await client.rpc('afc_start_oil_cycle', {
