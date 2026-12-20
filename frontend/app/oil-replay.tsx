@@ -194,9 +194,15 @@ export default function OilReplay({machine, cycleId, ratedHours, token}: {machin
       <div className="replay-interval"><span>Configured service interval</span><strong>{ratedHours}<small> h</small></strong></div>
     </div>
     <div className="replay-commandbar">
-      <div className="replay-input-context"><strong>Prediction review</strong><span>{review ? review.title + ' — ' + review.detail :
-        busy ? 'Review available when the replay completes.' :
-        result ? 'Scenario review unavailable.' : 'Run the replay to review the selected oil scenario.'}</span></div>
+      <div className="replay-input-context" aria-live="polite">
+        <strong>Prediction review</strong>
+        {review ? <>
+          <strong style={{fontSize: '1.125rem', lineHeight: 1.3}}>{review.title}</strong>
+          <span style={{fontSize: '0.8125rem'}}>{review.detail}</span>
+        </> : <span>{busy ? 'Reviewing the selected oil scenario…' :
+          result ? 'This replay response is missing the scenario. Update the Spring Boot backend and run the replay again.' :
+          'Run the replay to see the oil condition and trend.'}</span>}
+      </div>
       <form className="replay-form" onSubmit={run}>
         <button className="replay-run-button" type="submit" disabled={busy}>
           {busy ? <LoaderCircle size={17} className="replay-spinner"/> : <Play size={16} fill="currentColor"/>}
@@ -217,7 +223,7 @@ export default function OilReplay({machine, cycleId, ratedHours, token}: {machin
       <div className="replay-stats">
         <div><span>Condition at start</span><strong>{summary.first.toFixed(1)} / 100</strong></div>
         <div><span>Condition at end</span><strong>{summary.last.toFixed(1)} / 100</strong></div>
-        <div><span>Demo hours remaining</span><strong>{review ? review.hours + ' hrs' : 'Unavailable'}</strong><small>Preset for this scenario. The model scores oil degradation.</small></div>
+        <div><span>Hours remaining</span><strong>{review ? review.hours + ' hrs' : 'Unavailable'}</strong><small>Preset for the selected scenario.</small></div>
       </div>
       <div className="replay-chart-panel"><div className="replay-chart-caption"><strong>Oil condition over the replay</strong><span>Higher scores mean better relative condition</span></div>
         <div className="oil-replay-chart" ref={plot} role="img" aria-label="Oil condition score from 0 to 100 over simulated operating hours"/>
