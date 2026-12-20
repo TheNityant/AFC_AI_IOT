@@ -72,9 +72,27 @@ code,body,_=call(scoped+'/telemetry',tokens['member'])
 assert code==200 and [s['payload']['hotC'] for s in json.loads(body)]==[59.25],(code,body)
 assert call(scoped+'/telemetry?cycleId=20000000-0000-0000-0000-000000000999',tokens['member'])[0]==409
 assert call(scoped+'/range?'+urlencode({'from':q['from'],'to':q['to']}),tokens['member'])[0]==200
+cycle_id = subprocess.check_output(['psql', '-At', '-c',
+    f"select id from public.machine_oil_cycles where device_id='{machine}' and ended_at is null"], text=True).strip()
+reading_path = scoped + '/oil-replay/reading?' + urlencode({'cycleId': cycle_id})
+assert call(reading_path,tokens['nonmember'])[0]==403
+
+def check_replay_reading(scenario):
+    code, body, _ = call(reading_path, tokens['member'])
+    assert code == 200, (code, body)
+    reading = json.loads(body)
+    sequence = int(reading['sequence'])
+    assert 1 <= sequence <= 50
+    sql = f"select fps_v, icm_rh from public.oil_demo_replays where scenario='{scenario}' and sequence={sequence}"
+    row = subprocess.check_output(['psql', '-At', '-c', sql], text=True).strip()
+    viscosity, humidity = map(float, row.split('|'))
+    assert reading['viscosityCp'] == viscosity, reading
+    assert reading['simulatedWaterPpm'] == humidity * 2, reading
+
 assert call(scoped+'/oil-replay',tokens['nonmember'])[0]==403
 assert call(scoped+'/oil-replay',tokens['member'])[0]==503
 subprocess.run(['psql','-v','ON_ERROR_STOP=1','-c',f"select public.afc_select_oil_replay('{machine}','good_stable')"],check=True)
+check_replay_reading('good_stable')
 code,body,_=call(scoped+'/oil-replay?scenario=bad_worsening',tokens['member'])
 replay=json.loads(body)
 assert code==200 and len(replay['points'])==50 and replay['checkpointHours']==10,(code,replay)
@@ -83,6 +101,7 @@ first_source=subprocess.check_output(['psql','-At','-c',"select fps_temp from pu
 assert replay['points'][0]['predictedOhOd']==float(first_source)
 assert 'scenario' not in replay and 'csvRow' not in replay['points'][0]
 subprocess.run(['psql','-v','ON_ERROR_STOP=1','-c',f"select public.afc_select_oil_replay('{machine}','bad_worsening')"],check=True)
+check_replay_reading('bad_worsening')
 code,body,_=call(scoped+'/oil-replay',tokens['member'])
 bad_source=subprocess.check_output(['psql','-At','-c',"select fps_temp from public.oil_replay_bad_worsening where sequence=1"],text=True)
 assert code==200 and json.loads(body)['points'][0]['predictedOhOd']==float(bad_source)

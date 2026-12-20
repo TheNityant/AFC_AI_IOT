@@ -111,3 +111,15 @@
  .replay-spinner {animation:none}
  .replay-run-button {transition:none}
 }
+
+.replay-readings {
+  border:1px solid var(--replay-border);
+  border-radius:12px;
+  padding:14px 16px;
+  margin-bottom:16px;
+}
+.replay-readings h3 {font-size:14px;margin:0}
+.replay-workbench .replay-readings p {margin:4px 0 0;font-size:11px;color:var(--muted)}
+.replay-readings dl {display:flex;flex-wrap:wrap;gap:10px 32px;margin:12px 0}
+.replay-readings dt {font-size:11px;color:var(--muted)}
+.replay-readings dd {margin:3px 0 0;font-size:18px;font-weight:650;font-variant-numeric:tabular-nums}

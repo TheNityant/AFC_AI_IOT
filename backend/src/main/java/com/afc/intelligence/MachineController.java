@@ -7,6 +7,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.sql.SQLException;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -77,6 +78,22 @@ class MachineController {
         var cursor = more ? new HistoryService.Cursor(page.getLast().sampledAt(), page.getLast().id()) : null;
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
             .body(new HistoryService.Page(page, cursor, "active oil cycle"));
+    }
+
+    record ReplayReading(int sequence, double viscosityCp, double simulatedWaterPpm) {}
+
+    @GetMapping("/oil-replay/reading")
+    ResponseEntity<ReplayReading> replayReading(@AuthenticationPrincipal Jwt viewer, @PathVariable UUID machine,
+                                               @RequestParam UUID cycleId) throws SQLException {
+        cycle(viewer, machine, cycleId);
+        if (!replayEnabled) throw unavailable("Oil replay disabled");
+        var rows = source.replayRows(machine);
+        if (rows.size() != 50) throw unavailable("Oil replay selection or data is unavailable");
+        var row = rows.get(Math.floorMod(Instant.now().getEpochSecond(), rows.size()));
+        // Use a fixed demo scale of 0–200 ppm. The dataset has no measured water concentration.
+        double simulatedWaterPpm = row.features().get("icm_rh") * 2;
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+            .body(new ReplayReading(row.sequence(), row.features().get("fps_v"), simulatedWaterPpm));
     }
 
     @GetMapping("/oil-replay")
