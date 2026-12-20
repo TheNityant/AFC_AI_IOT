@@ -99,12 +99,13 @@ assert code==200 and len(replay['points'])==50 and replay['checkpointHours']==10
 assert replay['points'][0]['operatingHours']==10 and replay['points'][-1]['operatingHours']==500
 first_source=subprocess.check_output(['psql','-At','-c',"select fps_temp from public.oil_replay_good_stable where sequence=1"],text=True)
 assert replay['points'][0]['predictedOhOd']==float(first_source)
-assert 'scenario' not in replay and 'csvRow' not in replay['points'][0]
+assert replay['scenario']=='good_stable' and 'csvRow' not in replay['points'][0]
 subprocess.run(['psql','-v','ON_ERROR_STOP=1','-c',f"select public.afc_select_oil_replay('{machine}','bad_worsening')"],check=True)
 check_replay_reading('bad_worsening')
 code,body,_=call(scoped+'/oil-replay',tokens['member'])
 bad_source=subprocess.check_output(['psql','-At','-c',"select fps_temp from public.oil_replay_bad_worsening where sequence=1"],text=True)
 assert code==200 and json.loads(body)['points'][0]['predictedOhOd']==float(bad_source)
+assert json.loads(body)['scenario']=='bad_worsening'
 print('PASS: machine membership, active oil cycle, replay cadence and SQL-to-private-inference data flow')
 
 

@@ -9,10 +9,18 @@ type Replay = {
   ratedHours: number;
   checkpointHours: number;
   modelVersion: string;
+  scenario?: string;
   points: {operatingHours: number; predictedOhOd: number; relativeDegradationPercent: number}[];
 };
 type ReplayFailure = {title: string; detail: string; status: number | null};
 type FlowState = 'idle' | 'working' | 'complete' | 'error';
+
+const reviews = {
+  good_stable: {hours: 2000, title: 'Good oil · Stable', detail: 'Oil starts in good condition and stays broadly stable through this replay.'},
+  good_degrading: {hours: 1031, title: 'Good oil · Deteriorating', detail: 'Oil starts in good condition and deteriorates as the replay progresses.'},
+  bad_stable: {hours: 40, title: 'Poor oil · Stable', detail: 'Oil starts in poor condition and remains broadly at that level through the replay.'},
+  bad_worsening: {hours: 0, title: 'Poor oil · Worsening', detail: 'Oil starts in poor condition and deteriorates further through the replay.'},
+} as const;
 
 const stages = [
   {name: 'Machine access', detail: 'Check access to this machine', Icon: ShieldCheck},
@@ -73,6 +81,8 @@ export default function OilReplay({machine, cycleId, ratedHours, token}: {machin
   const [failure, setFailure] = useState<ReplayFailure | null>(null);
   const active = useRef<AbortController | null>(null);
   const plot = useRef<HTMLDivElement>(null);
+  const scenario = result?.scenario;
+  const review = scenario && Object.hasOwn(reviews, scenario) ? reviews[scenario as keyof typeof reviews] : null;
   const state: FlowState = busy ? 'working' : failure ? 'error' : result ? 'complete' : 'idle';
 
   useEffect(() => () => active.current?.abort(), []);
@@ -184,7 +194,9 @@ export default function OilReplay({machine, cycleId, ratedHours, token}: {machin
       <div className="replay-interval"><span>Configured service interval</span><strong>{ratedHours}<small> h</small></strong></div>
     </div>
     <div className="replay-commandbar">
-      <div className="replay-input-context"><strong>Model inputs</strong><span>Temperature · viscosity · RH · ≥14 µm particle channel</span></div>
+      <div className="replay-input-context"><strong>Prediction review</strong><span>{review ? review.title + ' — ' + review.detail :
+        busy ? 'Review available when the replay completes.' :
+        result ? 'Scenario review unavailable.' : 'Run the replay to review the selected oil scenario.'}</span></div>
       <form className="replay-form" onSubmit={run}>
         <button className="replay-run-button" type="submit" disabled={busy}>
           {busy ? <LoaderCircle size={17} className="replay-spinner"/> : <Play size={16} fill="currentColor"/>}
@@ -205,7 +217,7 @@ export default function OilReplay({machine, cycleId, ratedHours, token}: {machin
       <div className="replay-stats">
         <div><span>Condition at start</span><strong>{summary.first.toFixed(1)} / 100</strong></div>
         <div><span>Condition at end</span><strong>{summary.last.toFixed(1)} / 100</strong></div>
-        <div><span>Estimated hours remaining</span><strong>Unavailable</strong><small>This model estimates degradation only.</small></div>
+        <div><span>Demo hours remaining</span><strong>{review ? review.hours + ' hrs' : 'Unavailable'}</strong><small>Preset for this scenario. The model scores oil degradation.</small></div>
       </div>
       <div className="replay-chart-panel"><div className="replay-chart-caption"><strong>Oil condition over the replay</strong><span>Higher scores mean better relative condition</span></div>
         <div className="oil-replay-chart" ref={plot} role="img" aria-label="Oil condition score from 0 to 100 over simulated operating hours"/>

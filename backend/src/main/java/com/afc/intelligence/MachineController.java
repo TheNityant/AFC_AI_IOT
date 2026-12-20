@@ -33,7 +33,7 @@ import tools.jackson.databind.ObjectMapper;
 @RequestMapping("/api/v1/machines/{machine}")
 class MachineController {
     record ReplayPoint(double operatingHours, double predictedOhOd, double relativeDegradationPercent) {}
-    record Replay(int ratedHours, double checkpointHours, String modelVersion, List<ReplayPoint> points) {}
+    record Replay(int ratedHours, double checkpointHours, String modelVersion, String scenario, List<ReplayPoint> points) {}
 
     private final LiveSource source;
     private final String origin;
@@ -139,7 +139,7 @@ class MachineController {
                 points.add(new ReplayPoint((i + 1) * step, od, relative));
             }
             return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(new Replay(cycle.ratedHours(), step, version, points));
+                .body(new Replay(cycle.ratedHours(), step, version, sourceRows.getFirst().scenario(), points));
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             throw unavailable("Oil replay interrupted");

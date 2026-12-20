@@ -90,7 +90,7 @@ class LiveSource {
 
     boolean ready(){long last=lastSuccessfulRefresh;return last!=0 && System.nanoTime()-last<java.util.concurrent.TimeUnit.SECONDS.toNanos(10);}
     record OilCycle(UUID id, Instant startedAt, int ratedHours) {}
-    record ReplayRow(int sequence, int csvRow, Map<String, Double> features) {}
+    record ReplayRow(int sequence, int csvRow, String scenario, Map<String, Double> features) {}
 
     Optional<OilCycle> currentCycle(UUID selected) throws SQLException {
         String sql = "select id, started_at, rated_hours from public.machine_oil_cycles where device_id=? and ended_at is null";
@@ -128,7 +128,7 @@ class LiveSource {
     }
 
     List<ReplayRow> replayRows(UUID machine) throws SQLException {
-        String sql = "select sequence,csv_row,fps_temp,fps_v,icm_rh,icm_pc14 "
+        String sql = "select sequence,csv_row,scenario,fps_temp,fps_v,icm_rh,icm_pc14 "
             + "from public.oil_demo_replays where scenario=(select scenario from public.machine_oil_replay_selection "
             + "where device_id=?) order by sequence";
         try (var connection = pool.getConnection(); var query = connection.prepareStatement(sql)) {
@@ -141,7 +141,7 @@ class LiveSource {
                     for (String name : List.of("fps_temp", "fps_v", "icm_rh", "icm_pc14")) {
                         features.put(name, rows.getDouble(name));
                     }
-                    result.add(new ReplayRow(rows.getInt("sequence"), rows.getInt("csv_row"), features));
+                    result.add(new ReplayRow(rows.getInt("sequence"), rows.getInt("csv_row"), rows.getString("scenario"), features));
                 }
             }
             return result;

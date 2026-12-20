@@ -164,6 +164,8 @@ try{
  await page.getByRole('button',{name:'Predictive maintenance'}).click();
  await page.getByRole('button',{name:'Run model replay'}).click();
  await page.getByRole('status').filter({hasText:'50 model scores'}).waitFor({timeout:20000});
+ await page.getByText(/Poor oil · Worsening/).waitFor();
+ await page.getByText('0 hrs',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Live overview'}).click();
  await page.setViewportSize({width:390,height:844});
  await page.locator('.measurement-deck').screenshot({path:'/tmp/afc-visual/measurements-mobile.png',animations:'disabled'});
