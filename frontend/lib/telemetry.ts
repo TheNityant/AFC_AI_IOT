@@ -1,4 +1,4 @@
-export type Payload={hotC?:number|null;coldC?:number|null;viscosityC?:number|null;ambientC?:number|null;p1Bar?:number|null;p2Bar?:number|null;flowLpm?:number|null;viscosityMpaS?:number|null;waterActivity?:number|null;particleCount14PerMl?:number|null;waterPpm?:number|null;fanOn?:boolean|null;quality?:string;calibrationVersion?:number|null};
+export type Payload={hotC?:number|null;coldC?:number|null;viscosityC?:number|null;ambientC?:number|null;p1Bar?:number|null;p2Bar?:number|null;flowLpm?:number|null;viscosityMpaS?:number|null;waterActivity?:number|null;particleCount14PerMl?:number|null;waterPpm?:number|null;relativeHumidityPercent?:number|null;fanOn?:boolean|null;quality?:string;calibrationVersion?:number|null};
 export type Sample={id:number;deviceId:string;bootId:string;sequence:number;sampledAt:string;ingestedAt:string;source:'simulated'|'measured';payload:Payload};
 export const API=process.env.NEXT_PUBLIC_API_ORIGIN||'http://localhost:8080';
 export function numeric(v:unknown):v is number{return typeof v==='number'&&Number.isFinite(v);}

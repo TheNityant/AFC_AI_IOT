@@ -4,6 +4,7 @@ import {useEffect, useMemo, useRef, useState, type FormEvent} from 'react';
 import * as echarts from 'echarts';
 import {Activity, BrainCircuit, CheckCircle2, Database, LoaderCircle, Play, ShieldCheck, TriangleAlert} from 'lucide-react';
 import {API} from '../lib/telemetry';
+import {useReplayReading} from '../lib/replay-reading';
 
 type Replay = {
   ratedHours: number;
@@ -63,47 +64,8 @@ function InferenceFlow({state}: {state: FlowState}) {
   </div>;
 }
 
-type ReplayReading = {sequence: number; viscosityCp: number; simulatedWaterPpm: number};
-
 function ReplayReadings({machine, cycleId, token}: {machine: string; cycleId: string; token: string}) {
-  const [reading, setReading] = useState<ReplayReading | null>(null);
-  const [unavailable, setUnavailable] = useState(false);
-
-  useEffect(() => {
-    const session = new AbortController();
-    const url = API + '/api/v1/machines/' + machine + '/oil-replay/reading?' + new URLSearchParams({cycleId});
-    let timer: ReturnType<typeof setTimeout>;
-
-    async function refresh() {
-      const started = performance.now();
-      try {
-        const response = await fetch(url, {
-          cache: 'no-store',
-          headers: {Authorization: 'Bearer ' + token},
-          signal: AbortSignal.any([session.signal, AbortSignal.timeout(5000)]),
-        });
-        if (!response.ok) throw new Error('Replay reading unavailable');
-        const next = await response.json() as ReplayReading;
-        if (!Number.isInteger(next.sequence) || !Number.isFinite(next.viscosityCp) ||
-            !Number.isFinite(next.simulatedWaterPpm)) throw new Error('Invalid replay reading');
-        if (session.signal.aborted) return;
-        setReading(next);
-        setUnavailable(false);
-      } catch {
-        if (session.signal.aborted) return;
-        setReading(null);
-        setUnavailable(true);
-      }
-      if (!session.signal.aborted) timer = setTimeout(refresh, Math.max(0, 1000 - (performance.now() - started)));
-    }
-
-    void refresh();
-    return () => {
-      session.abort();
-      clearTimeout(timer);
-    };
-  }, [machine, cycleId, token]);
-
+  const {reading, unavailable} = useReplayReading(machine, cycleId, token);
   return <section className="replay-readings" aria-label="Simulated replay readings">
     <div>
       <h3>Simulated replay readings</h3>
@@ -112,6 +74,8 @@ function ReplayReadings({machine, cycleId, token}: {machine: string; cycleId: st
     </div>
     <dl>
       <div><dt>Viscosity</dt><dd>{reading ? reading.viscosityCp.toFixed(2) + ' cP' : '—'}</dd></div>
+      <div><dt>Relative humidity</dt><dd>{reading ? reading.relativeHumidityPercent.toFixed(1) + '%' : '—'}</dd></div>
+      <div><dt>14 µm particle channel</dt><dd>{reading ? reading.particleCount14.toFixed(1) : '—'}</dd></div>
       <div><dt>Simulated water concentration</dt><dd>{reading ? reading.simulatedWaterPpm.toFixed(1) + ' ppm' : '—'}</dd></div>
     </dl>
     <p>Viscosity comes from the selected dataset. Water concentration uses a demo scale based on relative humidity.</p>

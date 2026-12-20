@@ -103,11 +103,13 @@ try{
  assert.equal(await page.locator('.weather-metric').count(),6);
  await page.getByRole('region',{name:'Oil measurements'}).waitFor();
  await page.locator('.meter-temperature').getByText('PT100 · T1').waitFor();
- await page.locator('.meter-particles').getByText('Awaiting calibrated particle sensor').waitFor();
+ await page.locator('.meter-particles').getByText('Historical particle channel value').waitFor();
+ await page.locator('.meter-water').getByText(/Replay relative humidity/).waitFor();
+ await page.locator('.meter-water').getByText(/Simulated water concentration/).waitFor();
  assert.equal(await page.locator('.meter-pressure .pressure-row').count(),2);
  await page.locator('.meter-water').getByText('Awaiting sensor').waitFor();
  assert.ok((await page.locator('.meter-viscosity .meter-reading').innerText()).includes('45.0000'));
- assert.ok((await page.locator('.meter-flow .meter-reading').innerText()).includes('2.5000'));
+ assert.ok((await page.locator('.meter-ambient .meter-reading').innerText()).includes('29.00'));
 
  await page.getByRole('heading',{name:'Hydraulic circuit'}).waitFor();
  await page.locator('.twin-viewport[data-renderer="ready"],.twin-viewport[data-renderer="fallback"]').waitFor({timeout:20000});

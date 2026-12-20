@@ -10,7 +10,7 @@ const groups:{title:string;unit:string;series:Series[]}[]=[
  {title:'Dynamic viscosity',unit:'mPa·s',series:[{name:'Viscosity',get:field('viscosityMpaS')}]},
  {title:'Pressure',unit:'bar',series:[{name:'P1',get:field('p1Bar')},{name:'P2',get:field('p2Bar')},{name:'ΔP',get:s=>diff(s.payload.p1Bar,s.payload.p2Bar)}]},
  {title:'Water activity',unit:'aw',series:[{name:'Water activity',get:field('waterActivity')}]},
- {title:'Flow',unit:'L/min',series:[{name:'Flow',get:field('flowLpm')}]},
+ {title:'Ambient temperature',unit:'°C',series:[{name:'Ambient',get:field('ambientC')}]},
  {title:'14 µm particle count',unit:'particles/mL',series:[{name:'Particle count',get:field('particleCount14PerMl')}]}
 ];
 function Plot({group,samples,syncGroup}:{group:typeof groups[number];samples:Sample[];syncGroup:string}){
@@ -21,6 +21,6 @@ function Plot({group,samples,syncGroup}:{group:typeof groups[number];samples:Sam
  return <article className="panel scientificPanel"><div className="science-plot-heading"><h2>{group.title}</h2><span>{group.unit}</span></div>{hasData?<div ref={el} className="plot" role="img" aria-label={group.title+' time series'}/>:<div className="science-empty"><ChartNoAxesCombined size={23} strokeWidth={1.4}/><strong>No {group.title.toLowerCase()} readings</strong><span>Received measurements will appear here.</span></div>}</article>
 }
 export default function Scientific({samples,archive=false}:{samples:Sample[];archive?:boolean}){
- function csv(){const lines=['timestamp,source,hot_c,p1_bar,p2_bar,flow_lpm,viscosity_mpa_s,water_activity,particle_count14_per_ml',...samples.map(s=>[s.sampledAt,s.source,s.payload.hotC,s.payload.p1Bar,s.payload.p2Bar,s.payload.flowLpm,s.payload.viscosityMpaS,s.payload.waterActivity,s.payload.particleCount14PerMl].join(','))];const url=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'}));const a=document.createElement('a');a.href=url;a.download=archive?'afc-archive-page.csv':'afc-session.csv';a.click();URL.revokeObjectURL(url);}
+ function csv(){const lines=['timestamp,source,hot_c,p1_bar,p2_bar,ambient_c,viscosity_mpa_s,water_activity,particle_count14_per_ml',...samples.map(s=>[s.sampledAt,s.source,s.payload.hotC,s.payload.p1Bar,s.payload.p2Bar,s.payload.ambientC,s.payload.viscosityMpaS,s.payload.waterActivity,s.payload.particleCount14PerMl].join(','))];const url=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'}));const a=document.createElement('a');a.href=url;a.download=archive?'afc-archive-page.csv':'afc-session.csv';a.click();URL.revokeObjectURL(url);}
  return <section className="scientific-workspace"><div className="panelHead"><h1>{archive?'Archived measurements':'Scientific analysis'}</h1><button onClick={csv} disabled={!samples.length}><Download size={15}/>{archive?'Export archive page CSV':'Export session CSV'}</button></div><p>{samples.length} {archive?'archived':'recent'} samples · synchronized time cursor</p><div className="scienceGrid">{groups.map(g=><Plot key={g.title} group={g} samples={samples} syncGroup={archive?'afc-archive-sync':'afc-live-sync'}/>)}</div><details className="panel raw-payload"><summary>{archive?'Last payload on this page':'Latest raw payload'}</summary><pre>{JSON.stringify(samples.at(-1)??null,null,2)}</pre></details></section>
 }
