@@ -100,14 +100,19 @@ try{
  await page.locator('.v2-hero-value').filter({hasText:'60.01'}).waitFor({timeout:20000});
  await page.getByText('SIMULATED TELEMETRY · NOT PHYSICAL READINGS',{exact:false}).waitFor();
  await page.getByText('TELEMETRY CONNECTED',{exact:false}).waitFor({timeout:10000});
- assert.equal(await page.locator('.weather-metric').count(),6);
+ assert.equal(await page.locator('.weather-metric').count(),5);
  await page.getByRole('region',{name:'Oil measurements'}).waitFor();
  await page.locator('.meter-temperature').getByText('PT100 · T1').waitFor();
  await page.locator('.meter-particles').getByText('Awaiting calibrated particle sensor').waitFor();
  assert.equal(await page.locator('.meter-pressure .pressure-row').count(),2);
  await page.locator('.meter-water').getByText('Awaiting sensor').waitFor();
  assert.ok((await page.locator('.meter-viscosity .meter-reading').innerText()).includes('45.0000'));
- assert.ok((await page.locator('.meter-ambient .meter-reading').innerText()).includes('29.00'));
+ const waterCard = await page.locator('.meter-water').boundingBox();
+ const particleCard = await page.locator('.meter-particles').boundingBox();
+ const viscosityCard = await page.locator('.meter-viscosity').boundingBox();
+ assert.ok(waterCard && particleCard && viscosityCard &&
+   Math.abs(waterCard.y - particleCard.y) <= 1 && waterCard.width > viscosityCard.width &&
+   Math.abs(waterCard.width - particleCard.width) <= 1, 'the bottom cards share the wider row');
 
  await page.getByRole('heading',{name:'Hydraulic circuit'}).waitFor();
  await page.locator('.twin-viewport[data-renderer="ready"],.twin-viewport[data-renderer="fallback"]').waitFor({timeout:20000});
@@ -178,7 +183,7 @@ try{
  for(const width of [360,390,430,768,1024,1366]){
   await page.setViewportSize({width,height:width<500?844:900});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'horizontal overflow at '+width);
-  assert.equal(await page.locator('.weather-metric').count(),6);
+  assert.equal(await page.locator('.weather-metric').count(),5);
   if(width<=900){
    await page.getByRole('button',{name:'Open dashboard menu'}).click();
    const drawer=page.getByRole('dialog',{name:'Dashboard menu'});

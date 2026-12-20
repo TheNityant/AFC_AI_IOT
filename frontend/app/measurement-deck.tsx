@@ -2,8 +2,8 @@
 import {memo,useId,type ReactNode} from 'react';
 import {Thermometer,Droplet,Gauge,ScanLine,Waves} from 'lucide-react';
 import {type Sample,type Payload,numeric,fmt,diff} from '../lib/telemetry';
-type Kind='temperature'|'viscosity'|'pressure'|'water'|'ambient'|'particles';
-const icons={temperature:Thermometer,viscosity:Droplet,pressure:Gauge,water:Waves,ambient:Thermometer,particles:ScanLine};
+type Kind='temperature'|'viscosity'|'pressure'|'water'|'particles';
+const icons={temperature:Thermometer,viscosity:Droplet,pressure:Gauge,water:Waves,particles:ScanLine};
 function Card({kind,title,description,children}:{kind:Kind;title:string;description:string;children:ReactNode}){
  const Icon=icons[kind];
  return <article className={'weather-metric instrument-card meter-'+kind}><div className="meter-heading"><div className="meter-icon"><Icon size={20} strokeWidth={1.65} aria-hidden="true"/></div><div><h3>{title}</h3><p>{description}</p></div></div>{children}</article>;
@@ -54,14 +54,13 @@ function MeasurementDeck({p,recent,stale}:{p:Payload;recent:Sample[];stale:boole
  const replayCount = oilSnapshot?.simulated === true && numeric(oilSnapshot.particle_pc14)
    ? oilSnapshot.particle_pc14 : null;
  const showReplayCount = !numeric(p.particleCount14PerMl) && replayCount !== null;
- const points=(key:'hotC'|'viscosityMpaS'|'ambientC'|'particleCount14PerMl')=>recent.map(s=>({t:Date.parse(s.sampledAt),v:s.payload[key]}));
+ const points=(key:'hotC'|'viscosityMpaS'|'particleCount14PerMl')=>recent.map(s=>({t:Date.parse(s.sampledAt),v:s.payload[key]}));
  return <section className="measurement-deck" aria-label="Oil measurements"><div className="deck-heading"><div><h2>Measurements</h2><p>Oil condition and circulation</p></div><span className="deck-state"><i data-live={!stale}/>{!recent.length?'Awaiting telemetry':stale?'Last received sample':'Live readings'}</span></div>
  <div className="measurement-grid">
  <Card kind="temperature" title="Hot-oil temperature" description="PT100 · T1"><Reading value={p.hotC} unit="°C" places={2}/><MiniSeries points={points('hotC')} unit="°C" label="Recorded hot-oil temperature over time"/></Card>
  <Card kind="viscosity" title="Dynamic viscosity" description="Reported oil viscosity"><Reading value={p.viscosityMpaS} unit="mPa·s"/><MiniSeries points={points('viscosityMpaS')} unit="mPa·s" label="Recorded viscosity over time"/></Card>
  <Card kind="pressure" title="Differential pressure" description="Across the capillary"><Reading value={delta} unit="bar"/><PressureComparison p={p}/></Card>
  <Card kind="water" title="Water activity" description="Dimensionless moisture activity"><Reading value={p.waterActivity} unit="aw"/><WaterGauge value={p.waterActivity}/><p className="meter-footnote">{numeric(p.waterPpm)?'Reported water concentration: '+fmt(p.waterPpm,1)+' ppm':'Water concentration (ppm) awaiting oil-specific calibration'}</p></Card>
- <Card kind="ambient" title="Ambient temperature" description="Air temperature near the rig"><Reading value={p.ambientC} unit="°C" places={2}/><MiniSeries points={points('ambientC')} unit="°C" label="Recorded ambient temperature over time"/></Card>
  <Card kind="particles" title="Particle count" description={showReplayCount?'ESP32 demo · 14 µm channel':'14 µm channel'}>
  <Reading value={showReplayCount?replayCount:p.particleCount14PerMl} unit={showReplayCount?'channel count':'particles/mL'} places={showReplayCount?0:1}/>
  {showReplayCount?<p className="meter-footnote">CSV particle channel from the ESP32</p>:<>
