@@ -50,6 +50,10 @@ function WaterGauge({value}:{value:unknown}){
 }
 function MeasurementDeck({p,recent,stale}:{p:Payload;recent:Sample[];stale:boolean}){
  const delta=diff(p.p1Bar,p.p2Bar);
+ const oilSnapshot = (p as Payload & {raw?: {nodeA?: {rs485?: {simulated?: boolean; particle_pc14?: number}}}}).raw?.nodeA?.rs485;
+ const replayCount = oilSnapshot?.simulated === true && numeric(oilSnapshot.particle_pc14)
+   ? oilSnapshot.particle_pc14 : null;
+ const showReplayCount = !numeric(p.particleCount14PerMl) && replayCount !== null;
  const points=(key:'hotC'|'viscosityMpaS'|'ambientC'|'particleCount14PerMl')=>recent.map(s=>({t:Date.parse(s.sampledAt),v:s.payload[key]}));
  return <section className="measurement-deck" aria-label="Oil measurements"><div className="deck-heading"><div><h2>Measurements</h2><p>Oil condition and circulation</p></div><span className="deck-state"><i data-live={!stale}/>{!recent.length?'Awaiting telemetry':stale?'Last received sample':'Live readings'}</span></div>
  <div className="measurement-grid">
@@ -58,7 +62,12 @@ function MeasurementDeck({p,recent,stale}:{p:Payload;recent:Sample[];stale:boole
  <Card kind="pressure" title="Differential pressure" description="Across the capillary"><Reading value={delta} unit="bar"/><PressureComparison p={p}/></Card>
  <Card kind="water" title="Water activity" description="Dimensionless moisture activity"><Reading value={p.waterActivity} unit="aw"/><WaterGauge value={p.waterActivity}/><p className="meter-footnote">{numeric(p.waterPpm)?'Reported water concentration: '+fmt(p.waterPpm,1)+' ppm':'Water concentration (ppm) awaiting oil-specific calibration'}</p></Card>
  <Card kind="ambient" title="Ambient temperature" description="Air temperature near the rig"><Reading value={p.ambientC} unit="°C" places={2}/><MiniSeries points={points('ambientC')} unit="°C" label="Recorded ambient temperature over time"/></Card>
- <Card kind="particles" title="Particle count" description="14 µm channel"><Reading value={p.particleCount14PerMl} unit="particles/mL" places={1}/><MiniSeries points={points('particleCount14PerMl')} unit="particles/mL" label="Recorded 14 micrometre particle count"/><p className="meter-footnote">{numeric(p.particleCount14PerMl)?'Reported by particle sensor':'Awaiting calibrated particle sensor'}</p></Card>
+ <Card kind="particles" title="Particle count" description={showReplayCount?'ESP32 demo · 14 µm channel':'14 µm channel'}>
+ <Reading value={showReplayCount?replayCount:p.particleCount14PerMl} unit={showReplayCount?'channel count':'particles/mL'} places={showReplayCount?0:1}/>
+ {showReplayCount?<p className="meter-footnote">CSV particle channel from the ESP32</p>:<>
+ <MiniSeries points={points('particleCount14PerMl')} unit="particles/mL" label="Recorded 14 micrometre particle count"/>
+ <p className="meter-footnote">{numeric(p.particleCount14PerMl)?'Reported by particle sensor':'Awaiting calibrated particle sensor'}</p></>}
+ </Card>
  </div></section>;
 }
 export default memo(MeasurementDeck);
