@@ -4,7 +4,6 @@ import {useEffect, useMemo, useRef, useState, type FormEvent} from 'react';
 import * as echarts from 'echarts';
 import {Activity, BrainCircuit, CheckCircle2, Database, LoaderCircle, Play, ShieldCheck, TriangleAlert} from 'lucide-react';
 import {API} from '../lib/telemetry';
-import {useReplayReading} from '../lib/replay-reading';
 
 type Replay = {
   ratedHours: number;
@@ -62,24 +61,6 @@ function InferenceFlow({state}: {state: FlowState}) {
       ? 'Animation illustrates the workflow while the server runs the replay.'
       : 'The replay uses historical sensor readings.'}</p>
   </div>;
-}
-
-function ReplayReadings({machine, cycleId, token}: {machine: string; cycleId: string; token: string}) {
-  const {reading, unavailable} = useReplayReading(machine, cycleId, token);
-  return <section className="replay-readings" aria-label="Simulated replay readings">
-    <div>
-      <h3>Simulated replay readings</h3>
-      <p>{reading ? 'Dataset row ' + reading.sequence + ' of 50 · refreshes every second' :
-        unavailable ? 'Waiting for an available replay dataset' : 'Loading selected replay dataset'}</p>
-    </div>
-    <dl>
-      <div><dt>Viscosity</dt><dd>{reading ? reading.viscosityCp.toFixed(2) + ' cP' : '—'}</dd></div>
-      <div><dt>Relative humidity</dt><dd>{reading ? reading.relativeHumidityPercent.toFixed(1) + '%' : '—'}</dd></div>
-      <div><dt>14 µm particle channel</dt><dd>{reading ? reading.particleCount14.toFixed(1) : '—'}</dd></div>
-      <div><dt>Simulated water concentration</dt><dd>{reading ? reading.simulatedWaterPpm.toFixed(1) + ' ppm' : '—'}</dd></div>
-    </dl>
-    <p>Viscosity comes from the selected dataset. Water concentration uses a demo scale based on relative humidity.</p>
-  </section>;
 }
 
 function conditionScore(degradation: number) {
@@ -211,7 +192,6 @@ export default function OilReplay({machine, cycleId, ratedHours, token}: {machin
         </button>
       </form>
     </div>
-    <ReplayReadings key={machine + '/' + cycleId} machine={machine} cycleId={cycleId} token={token}/>
     <InferenceFlow state={state}/>
     {failure && <div className="replay-feedback replay-feedback-error" role="alert">
       <TriangleAlert size={18}/>

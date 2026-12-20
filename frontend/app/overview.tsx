@@ -3,7 +3,6 @@ import {memo,useMemo,useState} from 'react';
 import dynamic from 'next/dynamic';
 import ThermalSpotlight from './thermal-spotlight';
 import MeasurementDeck from './measurement-deck';
-import {useReplayReading} from '../lib/replay-reading';
 import {Thermometer,ArrowDownRight,ArrowUpRight,Minus} from 'lucide-react';
 import {type Sample,type Payload,fmt,numeric} from '../lib/telemetry';
 
@@ -40,8 +39,7 @@ function ThermalScale({value,stale}:{value:unknown;stale:boolean}){
  const marker=valid?Math.max(0,Math.min(100,((value as number)-20)/65*100)):0;
  return <div className="thermal-scale"><div className="scale-caption"><span>Thermal color scale</span><span>{valid?'Current reading':'No current reading'}</span></div><div className="scale-track" role="img" aria-label="Illustrative temperature color scale from 20 to 85 degrees Celsius">{valid&&<i style={{left:marker+'%'}}/>}</div><div className="scale-ticks"><span>20°</span><span>40°</span><span>60°</span><span>85°</span></div></div>;
 }
-function Overview({p,recent,stale,rate,condition,machineId,cycleId,token}:{machineId?:string;cycleId?:string|null;token?:string;p:Payload;recent:Sample[];stale:boolean;rate:number|null;condition:string}){
- const {reading} = useReplayReading(machineId, cycleId, token);
+function Overview({p,recent,stale,rate,condition}:{p:Payload;recent:Sample[];stale:boolean;rate:number|null;condition:string}){
  const cooling=!stale&&numeric(rate)&&rate<-.1,heating=!stale&&numeric(rate)&&rate>.1;
  const thermal=stale?'unknown':cooling?'cooling':heating?'heating':'steady';
  const TrendIcon=cooling?ArrowDownRight:heating?ArrowUpRight:Minus;
@@ -54,7 +52,7 @@ function Overview({p,recent,stale,rate,condition,machineId,cycleId,token}:{machi
  </ThermalSpotlight>
  <section className="weather-circuit"><div className="section-heading"><div><h2>Hydraulic circuit</h2><p>Inspect the circulating system</p></div><span className="section-aside">Bench layout</span></div><HydraulicTwin p={p} stale={stale}/></section>
  </section>
- <MeasurementDeck replay={reading} p={p} recent={recent} stale={stale}/>
+ <MeasurementDeck p={p} recent={recent} stale={stale}/>
  <ThermalChart recent={recent}/>
  <p className="weather-note">A dash indicates missing data. Last-known readings remain visible when the stream is stale. Background colors represent illustrative temperature bands; they are not equipment alarm thresholds.</p>
  </div>

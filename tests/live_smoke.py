@@ -83,13 +83,11 @@ def check_replay_reading(scenario):
     reading = json.loads(body)
     sequence = int(reading['sequence'])
     assert 1 <= sequence <= 50
-    sql = f"select fps_v, icm_rh, icm_pc14 from public.oil_demo_replays where scenario='{scenario}' and sequence={sequence}"
+    sql = f"select fps_v, icm_rh from public.oil_demo_replays where scenario='{scenario}' and sequence={sequence}"
     row = subprocess.check_output(['psql', '-At', '-c', sql], text=True).strip()
-    viscosity, humidity, particles = map(float, row.split('|'))
+    viscosity, humidity = map(float, row.split('|'))
     assert reading['viscosityCp'] == viscosity, reading
     assert reading['simulatedWaterPpm'] == humidity * 2, reading
-    assert reading['relativeHumidityPercent'] == humidity, reading
-    assert reading['particleCount14'] == particles, reading
 
 assert call(scoped+'/oil-replay',tokens['nonmember'])[0]==403
 assert call(scoped+'/oil-replay',tokens['member'])[0]==503

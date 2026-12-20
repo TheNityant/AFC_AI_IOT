@@ -2,7 +2,6 @@
 import {memo,useId,type ReactNode} from 'react';
 import {Thermometer,Droplet,Gauge,ScanLine,Waves} from 'lucide-react';
 import {type Sample,type Payload,numeric,fmt,diff} from '../lib/telemetry';
-import type {ReplayReading} from '../lib/replay-reading';
 type Kind='temperature'|'viscosity'|'pressure'|'water'|'ambient'|'particles';
 const icons={temperature:Thermometer,viscosity:Droplet,pressure:Gauge,water:Waves,ambient:Thermometer,particles:ScanLine};
 function Card({kind,title,description,children}:{kind:Kind;title:string;description:string;children:ReactNode}){
@@ -49,21 +48,17 @@ function WaterGauge({value}:{value:unknown}){
  <text x="18" y="108" textAnchor="middle" fill="currentColor" fontSize="10">0</text><text x="162" y="108" textAnchor="middle" fill="currentColor" fontSize="10">1</text><text x="90" y="16" textAnchor="middle" fill="currentColor" fontSize="9">0.5</text>
  </svg><div className="water-center"><Droplet size={24} strokeWidth={1.5}/><span>{valid?'Water activity':numeric(value)?'Outside scale':'Awaiting sensor'}</span></div></div>;
 }
-function MeasurementDeck({p,recent,stale,replay}:{p:Payload;recent:Sample[];stale:boolean;replay:ReplayReading|null}){
+function MeasurementDeck({p,recent,stale}:{p:Payload;recent:Sample[];stale:boolean}){
  const delta=diff(p.p1Bar,p.p2Bar);
- const replayViscosity = !numeric(p.viscosityMpaS) ? replay?.viscosityCp : undefined;
- const replayPpm = !numeric(p.waterPpm) ? replay?.simulatedWaterPpm : undefined;
- const replayHumidity = !numeric(p.relativeHumidityPercent) ? replay?.relativeHumidityPercent : undefined;
- const replayParticles = !numeric(p.particleCount14PerMl) ? replay?.particleCount14 : undefined;
  const points=(key:'hotC'|'viscosityMpaS'|'ambientC'|'particleCount14PerMl')=>recent.map(s=>({t:Date.parse(s.sampledAt),v:s.payload[key]}));
  return <section className="measurement-deck" aria-label="Oil measurements"><div className="deck-heading"><div><h2>Measurements</h2><p>Oil condition and circulation</p></div><span className="deck-state"><i data-live={!stale}/>{!recent.length?'Awaiting telemetry':stale?'Last received sample':'Live readings'}</span></div>
  <div className="measurement-grid">
  <Card kind="temperature" title="Hot-oil temperature" description="PT100 · T1"><Reading value={p.hotC} unit="°C" places={2}/><MiniSeries points={points('hotC')} unit="°C" label="Recorded hot-oil temperature over time"/></Card>
- <Card kind="viscosity" title="Dynamic viscosity" description={numeric(replayViscosity)?"Replay dataset · simulated":"Reported oil viscosity"}><Reading value={replayViscosity??p.viscosityMpaS} unit="mPa·s"/><MiniSeries points={points('viscosityMpaS')} unit="mPa·s" label="Recorded viscosity over time"/></Card>
+ <Card kind="viscosity" title="Dynamic viscosity" description="Reported oil viscosity"><Reading value={p.viscosityMpaS} unit="mPa·s"/><MiniSeries points={points('viscosityMpaS')} unit="mPa·s" label="Recorded viscosity over time"/></Card>
  <Card kind="pressure" title="Differential pressure" description="Across the capillary"><Reading value={delta} unit="bar"/><PressureComparison p={p}/></Card>
- <Card kind="water" title="Water activity" description="Dimensionless moisture activity"><Reading value={p.waterActivity} unit="aw"/><WaterGauge value={p.waterActivity}/><p className="meter-footnote">{numeric(p.waterPpm)?'Reported water concentration: '+fmt(p.waterPpm,1)+' ppm':numeric(replayPpm)?'Simulated water concentration: '+fmt(replayPpm,1)+' ppm':'Water concentration (ppm) awaiting oil-specific calibration'}</p><p className="meter-footnote">{numeric(replayHumidity)?'Replay relative humidity: '+fmt(replayHumidity,1)+'%':numeric(p.relativeHumidityPercent)?'Reported relative humidity: '+fmt(p.relativeHumidityPercent,1)+'%':null}</p></Card>
+ <Card kind="water" title="Water activity" description="Dimensionless moisture activity"><Reading value={p.waterActivity} unit="aw"/><WaterGauge value={p.waterActivity}/><p className="meter-footnote">{numeric(p.waterPpm)?'Reported water concentration: '+fmt(p.waterPpm,1)+' ppm':'Water concentration (ppm) awaiting oil-specific calibration'}</p></Card>
  <Card kind="ambient" title="Ambient temperature" description="Air temperature near the rig"><Reading value={p.ambientC} unit="°C" places={2}/><MiniSeries points={points('ambientC')} unit="°C" label="Recorded ambient temperature over time"/></Card>
- <Card kind="particles" title="Particle count" description={numeric(replayParticles)?"Replay dataset · simulated":"14 µm channel"}><Reading value={replayParticles??p.particleCount14PerMl} unit={numeric(replayParticles)?"14 µm channel":"particles/mL"} places={1}/><MiniSeries points={points('particleCount14PerMl')} unit="particles/mL" label="Recorded 14 micrometre particle count"/><p className="meter-footnote">{numeric(p.particleCount14PerMl)?'Reported by particle sensor':numeric(replayParticles)?'Historical particle channel value':'Awaiting calibrated particle sensor'}</p></Card>
+ <Card kind="particles" title="Particle count" description="14 µm channel"><Reading value={p.particleCount14PerMl} unit="particles/mL" places={1}/><MiniSeries points={points('particleCount14PerMl')} unit="particles/mL" label="Recorded 14 micrometre particle count"/><p className="meter-footnote">{numeric(p.particleCount14PerMl)?'Reported by particle sensor':'Awaiting calibrated particle sensor'}</p></Card>
  </div></section>;
 }
 export default memo(MeasurementDeck);

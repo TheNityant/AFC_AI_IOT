@@ -80,8 +80,7 @@ class MachineController {
             .body(new HistoryService.Page(page, cursor, "active oil cycle"));
     }
 
-    record ReplayReading(int sequence, double viscosityCp, double simulatedWaterPpm,
-                         double relativeHumidityPercent, double particleCount14) {}
+    record ReplayReading(int sequence, double viscosityCp, double simulatedWaterPpm) {}
 
     @GetMapping("/oil-replay/reading")
     ResponseEntity<ReplayReading> replayReading(@AuthenticationPrincipal Jwt viewer, @PathVariable UUID machine,
@@ -92,11 +91,9 @@ class MachineController {
         if (rows.size() != 50) throw unavailable("Oil replay selection or data is unavailable");
         var row = rows.get(Math.floorMod(Instant.now().getEpochSecond(), rows.size()));
         // Use a fixed demo scale of 0–200 ppm. The dataset has no measured water concentration.
-        double humidity = row.features().get("icm_rh");
-        double simulatedWaterPpm = humidity * 2;
+        double simulatedWaterPpm = row.features().get("icm_rh") * 2;
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-            .body(new ReplayReading(row.sequence(), row.features().get("fps_v"), simulatedWaterPpm,
-                humidity, row.features().get("icm_pc14")));
+            .body(new ReplayReading(row.sequence(), row.features().get("fps_v"), simulatedWaterPpm));
     }
 
     @GetMapping("/oil-replay")
